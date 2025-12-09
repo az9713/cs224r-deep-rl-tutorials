@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 6: Q-Learning - CS224R Tutorial</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mhtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+            color: #333;
+        }
+        h1, h2, h3, h4 {
+            color: #2c3e50;
+        }
+        h1 {
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+        }
+        h2 {
+            border-bottom: 2px solid #bdc3c7;
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 4px solid #f1c40f;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 4px solid #27ae60;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .algorithm {
+            background-color: #f4ecf7;
+            border-left: 4px solid #9b59b6;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .example {
+            background-color: #fbeee6;
+            border-left: 4px solid #e67e22;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        code {
+            background-color: #ecf0f1;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Consolas', 'Courier New', monospace;
+        }
+        pre {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #bdc3c7;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .comparison-table {
+            margin: 20px 0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            padding: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-links">
+        <a href="lecture_05_off_policy_actor_critic.html">&larr; Previous: Off-Policy Actor-Critic</a>
+        <a href="lecture_07_offline_rl.html">Next: Offline RL &rarr;</a>
+    </div>
+
+    <h1>Lecture 6: Q-Learning</h1>
+    <p><strong>CS224R: Deep Reinforcement Learning - Stanford University, Spring 2025</strong></p>
+
+    <h2>Table of Contents</h2>
+    <ol>
+        <li><a href="#introduction">Introduction: Value-Based RL</a></li>
+        <li><a href="#q-to-policy">From Q-Functions to Policies</a></li>
+        <li><a href="#policy-iteration">Policy Iteration</a></li>
+        <li><a href="#bellman">The Bellman Equations</a></li>
+        <li><a href="#q-learning">Q-Learning Algorithm</a></li>
+        <li><a href="#exploration">Exploration Strategies</a></li>
+        <li><a href="#target-networks">Target Networks and DQN</a></li>
+        <li><a href="#double-dqn">Double DQN</a></li>
+        <li><a href="#n-step">N-Step Returns for Q-Learning</a></li>
+        <li><a href="#comparison">Algorithm Comparison: PPO vs SAC vs DQN</a></li>
+        <li><a href="#homework">Homework Problems</a></li>
+        <li><a href="#takeaways">Key Takeaways</a></li>
+        <li><a href="#interview">Interview Questions</a></li>
+    </ol>
+
+    <h2 id="introduction">1. Introduction: Value-Based RL</h2>
+
+    <p>So far, we've covered:</p>
+    <ul>
+        <li><strong>Policy Gradients:</strong> Directly optimize the policy \(\pi_\theta\)</li>
+        <li><strong>Actor-Critic:</strong> Learn both policy (actor) and value function (critic)</li>
+    </ul>
+
+    <p>Today, we explore a fundamentally different approach: <strong>value-based methods</strong> that learn only the Q-function and derive the policy implicitly from it.</p>
+
+    <div class="key-takeaway">
+        <strong>Key Learning Goals:</strong>
+        <ul>
+            <li>Understand how Q-functions relate to policies</li>
+            <li>Learn how to do RL <em>without</em> learning an explicit policy</li>
+            <li>Master the Q-learning algorithm and its practical variants (DQN, Double DQN)</li>
+            <li>Know when to use Q-learning vs actor-critic methods</li>
+        </ul>
+    </div>
+
+    <h3>1.1 Recap: Value Functions</h3>
+
+    <div class="definition">
+        <strong>Value Function \(V^\pi(s)\):</strong> Expected future rewards starting at state \(s\) and following policy \(\pi\):
+        \[V^\pi(s) = \mathbb{E}_{\tau \sim \pi}\left[\sum_{t'=t}^{T} \gamma^{t'-t} r(s_{t'}, a_{t'}) \,\Big|\, s_t = s\right]\]
+    </div>
+
+    <div class="definition">
+        <strong>Q-Function \(Q^\pi(s, a)\):</strong> Expected future rewards starting at state \(s\), taking action \(a\), then following policy \(\pi\):
+        \[Q^\pi(s, a) = \mathbb{E}_{\tau \sim \pi}\left[\sum_{t'=t}^{T} \gamma^{t'-t} r(s_{t'}, a_{t'}) \,\Big|\, s_t = s, a_t = a\right]\]
+    </div>
+
+    <div class="intuition">
+        <strong>Key Insight:</strong> If we know \(Q^\pi(s, a)\) for all state-action pairs, we can improve the policy by simply choosing actions that maximize \(Q\)!
+    </div>
+
+    <h2 id="q-to-policy">2. From Q-Functions to Policies</h2>
+
+    <h3>2.1 A Thought Experiment</h3>
+
+    <p>Consider the following: you have some policy \(\pi\) and an accurate estimate of \(Q^\pi(s, a)\). Define a new policy:</p>
+
+    <div class="definition">
+        <strong>Greedy Policy from Q-Function:</strong>
+        \[\pi_{\text{new}}(a_t|s_t) = \begin{cases} 1 & \text{if } a_t = \arg\max_a Q^\pi(s_t, a) \\ 0 & \text{otherwise} \end{cases}\]
+    </div>
+
+    <p>This policy is <strong>deterministic</strong> and always takes the action with highest Q-value.</p>
+
+    <div class="example">
+        <strong>2D Navigation Example:</strong>
+        <p>Consider a grid world where:</p>
+        <ul>
+            <li>Starting positions are in a blue region</li>
+            <li>Goal (reward = 1) is at a star location</li>
+            <li>Reward is 0 elsewhere</li>
+            <li>Current policy \(\pi\) always goes <strong>right</strong></li>
+        </ul>
+
+        <p><strong>Q-values under \(\pi\):</strong></p>
+        <ul>
+            <li>Row with star: \(Q^\pi(s, \text{right}) = 1\) (will reach goal)</li>
+            <li>Row below star: \(Q^\pi(s, \text{right}) = 0\), but \(Q^\pi(s, \text{up}) = 1\) (up leads to row with star, then right to goal)</li>
+            <li>Two rows below: All Q-values = 0 (can't reach goal by going up once then right)</li>
+        </ul>
+
+        <p><strong>New policy \(\pi_{\text{new}}\):</strong></p>
+        <ul>
+            <li>Row with star: Go right (same as before)</li>
+            <li>Row below star: Go up (chooses max Q)</li>
+            <li>Two rows below: Go right (all Q=0, defaults to original)</li>
+        </ul>
+
+        <p><strong>Result:</strong> \(\pi_{\text{new}}\) is <em>better</em> than \(\pi\), but still <em>not optimal</em> (doesn't reach goal from all states).</p>
+    </div>
+
+    <h3>2.2 Policy Improvement Theorem</h3>
+
+    <div class="key-takeaway">
+        <strong>Policy Improvement Theorem:</strong> If \(\pi_{\text{new}}(s) = \arg\max_a Q^\pi(s, a)\), then:
+        \[V^{\pi_{\text{new}}}(s) \geq V^\pi(s) \quad \text{for all states } s\]
+
+        <p>The new policy is <strong>always at least as good</strong> as the original policy!</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong> At each state, we're choosing the action that maximizes expected future reward under \(\pi\). This action is at least as good as what \(\pi\) would have chosen (since we're maximizing over all actions including \(\pi\)'s choice).
+    </div>
+
+    <h2 id="policy-iteration">3. Policy Iteration</h2>
+
+    <h3>3.1 The Key Idea</h3>
+
+    <p>If we can improve a policy by taking arg max over Q, why not do this iteratively?</p>
+
+    <div class="algorithm">
+        <strong>Algorithm: Policy Iteration</strong>
+        <ol>
+            <li><strong>Policy Evaluation:</strong> Estimate \(Q^\pi\) for current policy \(\pi\)</li>
+            <li><strong>Policy Improvement:</strong> Define new policy \(\pi_{\text{new}}(s) = \arg\max_a Q^\pi(s, a)\)</li>
+            <li>Set \(\pi \leftarrow \pi_{\text{new}}\)</li>
+            <li>Repeat until convergence</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>No Explicit Policy Network!</strong> Notice that we never learn a neural network for \(\pi\). The policy is implicitly defined by the Q-function. The only model we learn is \(Q_\phi(s, a)\).
+    </div>
+
+    <h3>3.2 Policy Evaluation with Q-Functions</h3>
+
+    <p>To estimate \(Q^\pi\), we use the recursive Bellman equation:</p>
+
+    \[Q^\pi(s, a) = r(s, a) + \gamma \mathbb{E}_{s' \sim p(\cdot|s,a)}\left[\mathbb{E}_{a' \sim \pi(\cdot|s')}[Q^\pi(s', a')]\right]\]
+
+    <p>For off-policy learning from a replay buffer:</p>
+    <ol>
+        <li>Sample \((s, a, r, s')\) from buffer</li>
+        <li>Sample \(a' \sim \pi(\cdot|s')\) from current policy</li>
+        <li>Compute target: \(y = r + \gamma Q^\pi(s', a')\)</li>
+        <li>Update Q-function via regression</li>
+    </ol>
+
+    <h2 id="bellman">4. The Bellman Equations</h2>
+
+    <h3>4.1 Bellman Equation (for any policy \(\pi\))</h3>
+
+    <div class="definition">
+        <strong>Bellman Equation:</strong>
+        \[Q^\pi(s, a) = r(s, a) + \gamma \mathbb{E}_{s' \sim p}\left[\mathbb{E}_{a' \sim \pi}[Q^\pi(s', a')]\right]\]
+
+        <p>This equation holds for <strong>any</strong> state-action pair and <strong>any</strong> policy \(\pi\).</p>
+    </div>
+
+    <h3>4.2 Bellman Optimality Equation (for optimal policy)</h3>
+
+    <p>The optimal policy \(\pi^*\) always takes the action that maximizes Q:</p>
+    \[\pi^*(s) = \arg\max_a Q^*(s, a)\]
+
+    <p>This gives us a special equation for the optimal Q-function:</p>
+
+    <div class="definition">
+        <strong>Bellman Optimality Equation:</strong>
+        \[Q^*(s, a) = r(s, a) + \gamma \mathbb{E}_{s' \sim p}\left[\max_{a'} Q^*(s', a')\right]\]
+
+        <p>Note the <strong>max</strong> instead of expectation over \(a'\). This is because the optimal policy deterministically picks the best action.</p>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Key Insight:</strong> If we can find a Q-function that satisfies the Bellman optimality equation, then:
+        <ul>
+            <li>That Q-function is the optimal Q-function \(Q^*\)</li>
+            <li>The greedy policy \(\pi(s) = \arg\max_a Q(s, a)\) is optimal</li>
+        </ul>
+    </div>
+
+    <h3>4.3 Why Q Instead of V?</h3>
+
+    <div class="intuition">
+        <strong>Q-functions are more useful than V-functions for control:</strong>
+        <ul>
+            <li>With \(Q(s, a)\): Can directly get policy via \(\arg\max_a Q(s, a)\)</li>
+            <li>With \(V(s)\): Would need to know dynamics \(p(s'|s,a)\) to choose actions:
+                \[\pi(s) = \arg\max_a \mathbb{E}_{s' \sim p(s'|s,a)}[r(s,a) + \gamma V(s')]\]
+            </li>
+        </ul>
+        <p>We don't know the dynamics, so Q-functions are much more practical!</p>
+    </div>
+
+    <h2 id="q-learning">5. Q-Learning Algorithm</h2>
+
+    <h3>5.1 Core Idea</h3>
+
+    <p>Instead of alternating between policy evaluation and improvement, we can <strong>directly optimize for \(Q^*\)</strong> by using the Bellman optimality equation as our learning target:</p>
+
+    \[y = r + \gamma \max_{a'} Q_\phi(s', a')\]
+
+    <div class="definition">
+        <strong>Q-Learning Update:</strong>
+        \[\phi \leftarrow \phi - \alpha \nabla_\phi \left(Q_\phi(s, a) - y\right)^2\]
+        \[\text{where } y = r + \gamma \max_{a'} Q_\phi(s', a')\]
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong> We're trying to make the Bellman optimality equation true. When \(Q_\phi\) satisfies this equation, we've found the optimal Q-function!
+    </div>
+
+    <h3>5.2 Full Q-Learning Algorithm</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Q-Learning with Replay Buffer</strong>
+        <ol>
+            <li>Initialize Q-function \(Q_\phi\) and replay buffer \(\mathcal{D}\)</li>
+            <li><strong>Repeat:</strong>
+                <ul>
+                    <li>Collect transition \((s, a, r, s')\) using exploration policy</li>
+                    <li>Add transition to \(\mathcal{D}\)</li>
+                    <li><strong>For</strong> \(k = 1, \ldots, K\) gradient steps:
+                        <ul>
+                            <li>Sample minibatch \(\{(s_i, a_i, r_i, s'_i)\}\) from \(\mathcal{D}\)</li>
+                            <li>Compute targets: \(y_i = r_i + \gamma \max_{a'} Q_\phi(s'_i, a')\)</li>
+                            <li>Update: \(\phi \leftarrow \phi - \alpha \nabla_\phi \sum_i (Q_\phi(s_i, a_i) - y_i)^2\)</li>
+                        </ul>
+                    </li>
+                </ul>
+            </li>
+        </ol>
+        <p><strong>Final Policy:</strong> \(\pi(s) = \arg\max_a Q_\phi(s, a)\)</p>
+    </div>
+
+    <h3>5.3 Why Q-Learning is Off-Policy</h3>
+
+    <div class="key-takeaway">
+        <strong>Q-Learning is Fully Off-Policy:</strong>
+        <ul>
+            <li>The Bellman optimality equation holds for <em>any</em> \((s, a)\) pair</li>
+            <li>It doesn't matter which policy collected the data</li>
+            <li>We can use data from any exploration policy in our replay buffer</li>
+            <li>This is different from actor-critic where we had to be careful about which policy's data we use</li>
+        </ul>
+    </div>
+
+    <h3>5.4 Convergence Properties</h3>
+
+    <div class="warning">
+        <strong>Convergence Guarantees:</strong>
+        <ul>
+            <li><strong>Good news:</strong> In tabular settings (small discrete state/action spaces) with sufficient exploration, Q-learning provably converges to \(Q^*\)</li>
+            <li><strong>Bad news:</strong> With function approximation (neural networks), Q-learning is NOT guaranteed to converge. It can diverge even with linear Q-functions!</li>
+        </ul>
+        <p>Despite this, Q-learning works remarkably well in practice with the right tricks.</p>
+    </div>
+
+    <h2 id="exploration">6. Exploration Strategies</h2>
+
+    <h3>6.1 Why Explore?</h3>
+
+    <p>The greedy policy \(\arg\max_a Q(s,a)\) is <strong>deterministic</strong>. Problems:</p>
+    <ul>
+        <li>Limited diversity in collected data</li>
+        <li>Q-function may have inaccurate values for unexplored actions</li>
+        <li>In the max operation, we consider ALL actions - need accurate Q-values for all of them</li>
+    </ul>
+
+    <h3>6.2 Epsilon-Greedy Exploration</h3>
+
+    <div class="definition">
+        <strong>Epsilon-Greedy Policy:</strong>
+        \[\pi_\epsilon(a|s) = \begin{cases} 1 - \epsilon + \frac{\epsilon}{|A|} & \text{if } a = \arg\max_{a'} Q(s, a') \\ \frac{\epsilon}{|A|} & \text{otherwise} \end{cases}\]
+
+        <p>Or more simply:</p>
+        <ul>
+            <li>With probability \(\epsilon\): take a <strong>random action</strong></li>
+            <li>With probability \(1-\epsilon\): take the <strong>greedy action</strong></li>
+        </ul>
+    </div>
+
+    <div class="intuition">
+        <strong>Practical Tips:</strong>
+        <ul>
+            <li>Start with higher \(\epsilon\) (e.g., 1.0) for more exploration early in training</li>
+            <li>Anneal \(\epsilon\) over time (e.g., decay to 0.1 or 0.01)</li>
+            <li>This ensures broad coverage initially, then exploitation later</li>
+        </ul>
+    </div>
+
+    <h3>6.3 Boltzmann (Softmax) Exploration</h3>
+
+    <div class="definition">
+        <strong>Boltzmann Exploration:</strong>
+        \[\pi(a|s) = \frac{\exp(Q(s, a) / \tau)}{\sum_{a'} \exp(Q(s, a') / \tau)}\]
+
+        <p>Where \(\tau\) is the temperature parameter:</p>
+        <ul>
+            <li>\(\tau \rightarrow 0\): Approaches greedy (deterministic)</li>
+            <li>\(\tau \rightarrow \infty\): Approaches uniform random</li>
+        </ul>
+    </div>
+
+    <div class="intuition">
+        <strong>Boltzmann vs Epsilon-Greedy:</strong>
+        <ul>
+            <li>Boltzmann explores more intelligently - tries high-Q actions more often</li>
+            <li>Epsilon-greedy is simpler and more common with discrete actions</li>
+            <li>Boltzmann is more natural for continuous actions (can be extended)</li>
+        </ul>
+    </div>
+
+    <h2 id="target-networks">7. Target Networks and DQN</h2>
+
+    <h3>7.1 The Instability Problem</h3>
+
+    <p>Q-learning with neural networks can be unstable because:</p>
+
+    \[y = r + \gamma \max_{a'} Q_\phi(s', a')\]
+
+    <p>The target \(y\) depends on \(\phi\), which changes every gradient step. This creates a <strong>moving target</strong> problem - we're trying to hit a target that keeps shifting!</p>
+
+    <h3>7.2 Target Networks</h3>
+
+    <div class="definition">
+        <strong>Target Network:</strong> Maintain a separate copy of the Q-network \(Q_{\phi'}\) (called the <strong>target network</strong>) that is:
+        <ul>
+            <li><strong>Frozen</strong> during gradient updates</li>
+            <li><strong>Periodically updated</strong> to match the current network: \(\phi' \leftarrow \phi\)</li>
+        </ul>
+
+        <p>New target:</p>
+        \[y = r + \gamma \max_{a'} Q_{\phi'}(s', a')\]
+    </div>
+
+    <div class="algorithm">
+        <strong>Algorithm: DQN (Deep Q-Network)</strong>
+        <ol>
+            <li>Initialize Q-network \(Q_\phi\) and target network \(Q_{\phi'}\) with \(\phi' = \phi\)</li>
+            <li>Initialize replay buffer \(\mathcal{D}\)</li>
+            <li><strong>Repeat:</strong>
+                <ul>
+                    <li>Collect transition using \(\epsilon\)-greedy policy based on \(Q_\phi\)</li>
+                    <li>Add transition to \(\mathcal{D}\)</li>
+                    <li>Sample minibatch from \(\mathcal{D}\)</li>
+                    <li>Compute targets: \(y_i = r_i + \gamma \max_{a'} Q_{\phi'}(s'_i, a')\)</li>
+                    <li>Update \(\phi\) via gradient descent on \(\sum_i (Q_\phi(s_i, a_i) - y_i)^2\)</li>
+                    <li>Every \(C\) steps: Update target network \(\phi' \leftarrow \phi\)</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Why Target Networks Help:</strong>
+        <ul>
+            <li>Within the inner loop, targets are fixed - it's just supervised learning!</li>
+            <li>Supervised learning is much more stable than chasing a moving target</li>
+            <li>Periodic updates allow gradual improvement without instability</li>
+        </ul>
+    </div>
+
+    <h3>7.3 Alternative: Polyak Averaging</h3>
+
+    <p>Instead of hard updates every \(C\) steps, use soft updates every step:</p>
+    \[\phi' \leftarrow \tau \phi + (1 - \tau) \phi'\]
+
+    <p>Where \(\tau\) is small (e.g., 0.001). This provides smoother target updates.</p>
+
+    <h2 id="double-dqn">8. Double DQN</h2>
+
+    <h3>8.1 The Overestimation Problem</h3>
+
+    <p>Standard Q-learning uses:</p>
+    \[y = r + \gamma \max_{a'} Q_\phi(s', a')\]
+
+    <p>This can be rewritten as:</p>
+    \[y = r + \gamma Q_\phi(s', \arg\max_{a'} Q_\phi(s', a'))\]
+
+    <div class="warning">
+        <strong>Problem:</strong> The same Q-network is used for both:
+        <ol>
+            <li><strong>Selecting</strong> the best action: \(\arg\max_{a'} Q_\phi(s', a')\)</li>
+            <li><strong>Evaluating</strong> that action: \(Q_\phi(s', a')\)</li>
+        </ol>
+
+        <p>If \(Q_\phi\) has noise/errors, the max operation will <strong>exploit that noise</strong>:</p>
+        <ul>
+            <li>Actions with overestimated Q-values get selected</li>
+            <li>The same overestimated Q-value is used as the target</li>
+            <li>This leads to systematic <strong>overestimation</strong> of Q-values</li>
+        </ul>
+    </div>
+
+    <h3>8.2 Double Q-Learning Solution</h3>
+
+    <div class="definition">
+        <strong>Double Q-Learning:</strong> Use <strong>different networks</strong> for selection and evaluation:
+        <ul>
+            <li><strong>Current network \(Q_\phi\)</strong>: Select the action</li>
+            <li><strong>Target network \(Q_{\phi'}\)</strong>: Evaluate the action</li>
+        </ul>
+
+        \[y = r + \gamma Q_{\phi'}(s', \arg\max_{a'} Q_\phi(s', a'))\]
+    </div>
+
+    <div class="intuition">
+        <strong>Why This Works:</strong>
+        <ul>
+            <li>The current network and target network have <strong>different errors</strong></li>
+            <li>If \(Q_\phi\) overestimates an action due to noise, \(Q_{\phi'}\) likely won't have the same noise</li>
+            <li>This <strong>decorrelates</strong> the selection and evaluation errors</li>
+            <li>Result: Much less overestimation in practice</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>Empirical Results:</strong>
+        <p>In Atari games, DQN's estimated Q-values can be 2-10x higher than true returns. Double DQN dramatically reduces this gap while also improving actual performance.</p>
+    </div>
+
+    <h2 id="n-step">9. N-Step Returns for Q-Learning</h2>
+
+    <h3>9.1 Motivation</h3>
+
+    <p>Standard Q-learning uses 1-step bootstrapping:</p>
+    \[y = r_t + \gamma \max_{a'} Q(s_{t+1}, a')\]
+
+    <p>If \(Q\) is inaccurate (especially early in training), this target is unreliable. Using more actual rewards can help:</p>
+
+    <h3>9.2 N-Step Q-Learning Targets</h3>
+
+    <div class="definition">
+        <strong>N-Step Q-Learning Target:</strong>
+        \[y_t^{(n)} = \sum_{k=0}^{n-1} \gamma^k r_{t+k} + \gamma^n \max_{a'} Q(s_{t+n}, a')\]
+    </div>
+
+    <div class="warning">
+        <strong>Off-Policy Issue:</strong> The rewards \(r_{t+1}, \ldots, r_{t+n-1}\) come from whatever policy collected the data, NOT the optimal policy. This introduces bias because:
+        <ul>
+            <li>We're estimating \(Q^*\) (optimal policy's Q-function)</li>
+            <li>But using rewards from a different (exploration) policy</li>
+        </ul>
+
+        <p><strong>Despite this, n-step returns often help in practice!</strong> The benefits of less bootstrapping bias outweigh the off-policy bias.</p>
+    </div>
+
+    <h3>9.3 Practical Considerations</h3>
+
+    <ul>
+        <li><strong>Dynamic N:</strong> Use larger \(n\) early in training (when Q is bad), smaller \(n\) later (when Q is accurate)</li>
+        <li><strong>Importance Sampling:</strong> Can correct for off-policy bias, but adds variance</li>
+        <li><strong>Action Matching:</strong> Only use n-step if the actions in the trajectory match what the current greedy policy would take</li>
+    </ul>
+
+    <h2 id="comparison">10. Algorithm Comparison: PPO vs SAC vs DQN</h2>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Aspect</th>
+            <th>PPO</th>
+            <th>SAC</th>
+            <th>DQN</th>
+        </tr>
+        <tr>
+            <td>Policy</td>
+            <td>Explicit neural network</td>
+            <td>Explicit neural network</td>
+            <td>Implicit (argmax Q)</td>
+        </tr>
+        <tr>
+            <td>Value Function</td>
+            <td>\(V^\pi\)</td>
+            <td>\(Q^\pi\)</td>
+            <td>\(Q^*\)</td>
+        </tr>
+        <tr>
+            <td>Action Space</td>
+            <td>Any (continuous or discrete)</td>
+            <td>Any (best for continuous)</td>
+            <td>Best for discrete (or low-dim continuous)</td>
+        </tr>
+        <tr>
+            <td>Data Efficiency</td>
+            <td>Low</td>
+            <td>High</td>
+            <td>Medium-High</td>
+        </tr>
+        <tr>
+            <td>Stability</td>
+            <td>High (easy to tune)</td>
+            <td>Medium (more tuning)</td>
+            <td>Medium (target networks help)</td>
+        </tr>
+        <tr>
+            <td>Best Use Case</td>
+            <td>Simulation, RLHF</td>
+            <td>Real robots, sample-limited</td>
+            <td>Discrete actions, games</td>
+        </tr>
+    </table>
+
+    <div class="key-takeaway">
+        <strong>When to Use Each:</strong>
+        <ul>
+            <li><strong>PPO:</strong> Stability matters most; unlimited simulation data; LLM fine-tuning</li>
+            <li><strong>SAC:</strong> Sample efficiency matters most; continuous control; real robots</li>
+            <li><strong>DQN:</strong> Discrete actions; games; moderate sample efficiency needs</li>
+        </ul>
+    </div>
+
+    <h2 id="homework">11. Homework Problems</h2>
+
+    <h3>Problem 1: Policy Improvement</h3>
+    <p>Consider a 3-state MDP with states \(\{A, B, C\}\) and actions \(\{1, 2\}\). The current policy \(\pi\) is uniform random. Given the following Q-values under \(\pi\):</p>
+    <ul>
+        <li>\(Q^\pi(A, 1) = 5\), \(Q^\pi(A, 2) = 3\)</li>
+        <li>\(Q^\pi(B, 1) = 2\), \(Q^\pi(B, 2) = 4\)</li>
+        <li>\(Q^\pi(C, 1) = 1\), \(Q^\pi(C, 2) = 1\)</li>
+    </ul>
+
+    <p>(a) What is the improved policy \(\pi_{\text{new}}\)?</p>
+    <p>(b) What is \(V^\pi(A)\)? What is \(V^{\pi_{\text{new}}}(A)\) (lower bound)?</p>
+    <p>(c) Is \(\pi_{\text{new}}\) necessarily optimal? Why or why not?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) \(\pi_{\text{new}}\): State A → action 1, State B → action 2, State C → either (tie)</p>
+        <p>(b) \(V^\pi(A) = \frac{1}{2}(5 + 3) = 4\). \(V^{\pi_{\text{new}}}(A) \geq Q^\pi(A, 1) = 5\) (by policy improvement theorem)</p>
+        <p>(c) Not necessarily optimal. These Q-values are for policy \(\pi\), not \(\pi_{\text{new}}\). After one improvement step, the Q-values change. We'd need to iterate policy evaluation and improvement to converge to optimal.</p>
+    </div>
+
+    <h3>Problem 2: Bellman Equations</h3>
+    <p>Write down the Bellman equation and Bellman optimality equation for the value function \(V\) (not Q).</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p><strong>Bellman Equation for \(V^\pi\):</strong></p>
+        \[V^\pi(s) = \mathbb{E}_{a \sim \pi}\left[r(s, a) + \gamma \mathbb{E}_{s' \sim p}[V^\pi(s')]\right]\]
+
+        <p><strong>Bellman Optimality Equation for \(V^*\):</strong></p>
+        \[V^*(s) = \max_a \left[r(s, a) + \gamma \mathbb{E}_{s' \sim p}[V^*(s')]\right]\]
+
+        <p>Note: These require knowing the dynamics \(p(s'|s,a)\) or reward function \(r(s,a)\) to be useful for control, which is why Q-functions are preferred.</p>
+    </div>
+
+    <h3>Problem 3: Overestimation Analysis</h3>
+    <p>Suppose the true Q-values are all 10, but the estimated Q-function has independent Gaussian noise: \(\hat{Q}(s, a) = 10 + \epsilon_a\) where \(\epsilon_a \sim \mathcal{N}(0, 1)\). With 4 actions:</p>
+
+    <p>(a) What is \(\mathbb{E}[\max_a \hat{Q}(s, a)]\)?</p>
+    <p>(b) How does this relate to overestimation in Q-learning?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) The expected maximum of 4 i.i.d. standard normal random variables is approximately 1.03. So:
+        \[\mathbb{E}[\max_a \hat{Q}(s, a)] \approx 10 + 1.03 = 11.03\]</p>
+
+        <p>(b) Even with unbiased noise, taking the max introduces positive bias. In Q-learning, this bias accumulates over training because:</p>
+        <ul>
+            <li>Overestimated Q-values become targets</li>
+            <li>These targets train the network to have higher values</li>
+            <li>The cycle repeats, causing systematic overestimation</li>
+        </ul>
+        <p>Double DQN breaks this cycle by using different networks for selection and evaluation.</p>
+    </div>
+
+    <h3>Problem 4: Target Network Analysis</h3>
+    <p>Explain why using a target network makes Q-learning more like supervised learning. What are the trade-offs of updating the target network more vs less frequently?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p><strong>Supervised Learning Analogy:</strong> With a frozen target network, the targets \(y_i = r_i + \gamma \max_{a'} Q_{\phi'}(s'_i, a')\) are fixed. The optimization becomes:
+        \[\min_\phi \sum_i (Q_\phi(s_i, a_i) - y_i)^2\]
+        This is exactly regression with fixed targets, which is stable and well-understood.</p>
+
+        <p><strong>Update Frequency Trade-offs:</strong></p>
+        <table>
+            <tr>
+                <th>More Frequent Updates</th>
+                <th>Less Frequent Updates</th>
+            </tr>
+            <tr>
+                <td>Targets are more accurate (closer to current Q)</td>
+                <td>More stable training (targets change slowly)</td>
+            </tr>
+            <tr>
+                <td>Potentially faster learning</td>
+                <td>Potentially slower learning</td>
+            </tr>
+            <tr>
+                <td>More risk of instability</td>
+                <td>More risk of stale targets</td>
+            </tr>
+        </table>
+        <p>Typical: Update every 1,000-10,000 steps, or use Polyak averaging.</p>
+    </div>
+
+    <h2 id="takeaways">12. Key Takeaways</h2>
+
+    <div class="key-takeaway">
+        <strong>Must-Know Concepts for Exams:</strong>
+
+        <h4>1. Bellman Equations</h4>
+        <p><strong>Bellman Equation (any policy \(\pi\)):</strong></p>
+        \[Q^\pi(s, a) = r(s, a) + \gamma \mathbb{E}_{s', a'}[Q^\pi(s', a')]\]
+
+        <p><strong>Bellman Optimality Equation (optimal policy):</strong></p>
+        \[Q^*(s, a) = r(s, a) + \gamma \mathbb{E}_{s'}[\max_{a'} Q^*(s', a')]\]
+
+        <h4>2. Q-Learning Update</h4>
+        \[y = r + \gamma \max_{a'} Q_{\phi'}(s', a')\]
+        \[\phi \leftarrow \phi - \alpha \nabla_\phi (Q_\phi(s, a) - y)^2\]
+
+        <h4>3. Policy from Q-Function</h4>
+        \[\pi(s) = \arg\max_a Q(s, a)\]
+
+        <h4>4. Key Tricks for Stability</h4>
+        <ul>
+            <li><strong>Target Networks:</strong> Freeze target Q in updates, update periodically</li>
+            <li><strong>Double DQN:</strong> Use current network for selection, target for evaluation</li>
+            <li><strong>N-Step Returns:</strong> Use more actual rewards, less bootstrapping</li>
+            <li><strong>Exploration:</strong> Epsilon-greedy or Boltzmann for data diversity</li>
+        </ul>
+
+        <h4>5. Q-Learning is Off-Policy</h4>
+        <p>Bellman optimality equation holds for any \((s, a)\) - doesn't matter which policy collected the data.</p>
+    </div>
+
+    <h2 id="interview">13. Interview Questions</h2>
+
+    <h3>Q1: What is the difference between the Bellman equation and Bellman optimality equation?</h3>
+    <p><strong>Answer:</strong> The Bellman equation holds for any policy \(\pi\) and uses an expectation over the next action \(a' \sim \pi\). The Bellman optimality equation is specifically for the optimal policy and uses a max over actions because the optimal policy deterministically picks the best action. In symbols:</p>
+    <ul>
+        <li>Bellman: \(Q^\pi = r + \gamma \mathbb{E}[Q^\pi]\) with \(a' \sim \pi\)</li>
+        <li>Bellman Optimality: \(Q^* = r + \gamma \mathbb{E}[\max_{a'} Q^*]\)</li>
+    </ul>
+
+    <h3>Q2: Why does Q-learning use a max in the target while actor-critic uses the policy?</h3>
+    <p><strong>Answer:</strong> They're learning different things:</p>
+    <ul>
+        <li><strong>Actor-Critic:</strong> Learns \(Q^\pi\) - the value function for the current policy. Uses \(a' \sim \pi\) because we want to evaluate what the current policy would do.</li>
+        <li><strong>Q-Learning:</strong> Learns \(Q^*\) - the optimal value function. Uses max because we assume the optimal policy takes the best action.</li>
+    </ul>
+
+    <h3>Q3: Why do we need exploration in Q-learning if it's off-policy?</h3>
+    <p><strong>Answer:</strong> Being off-policy means we can use data from any policy, but we still need that data to exist! The max operation considers all actions, so we need accurate Q-values for all of them. If we only collect data using the greedy policy, we'll never try suboptimal actions, and their Q-values may be arbitrarily wrong. Exploration ensures we have data coverage for all actions we might consider.</p>
+
+    <h3>Q4: Explain the overestimation problem in Q-learning and how Double DQN addresses it.</h3>
+    <p><strong>Answer:</strong> In standard Q-learning, the same noisy Q-function is used to both select the best action (argmax) and evaluate it. The max operation inherently picks actions whose Q-values are overestimated due to noise. Using the same Q-function to evaluate perpetuates this overestimation.</p>
+    <p>Double DQN uses different networks: the current network selects the action, and the target network evaluates it. Since these networks have different, uncorrelated errors, an action selected due to noise in one network won't necessarily have inflated value in the other.</p>
+
+    <h3>Q5: When would you choose DQN over SAC or PPO?</h3>
+    <p><strong>Answer:</strong></p>
+    <ul>
+        <li><strong>Choose DQN when:</strong> You have discrete actions (or very low-dimensional continuous), like games or classification-style decisions. DQN naturally handles discrete actions via the max operation.</li>
+        <li><strong>Choose SAC when:</strong> You have continuous actions and care about sample efficiency (e.g., robotics). SAC handles continuous actions natively through its policy network.</li>
+        <li><strong>Choose PPO when:</strong> Stability and ease of tuning matter most, especially with unlimited simulation data. Good default choice for RLHF/LLM fine-tuning.</li>
+    </ul>
+
+    <h3>Q6: What practical tips would you give for implementing DQN?</h3>
+    <p><strong>Answer:</strong></p>
+    <ol>
+        <li><strong>Target network update frequency:</strong> Start with updating every 1000-10000 steps; use Polyak averaging for smoother updates</li>
+        <li><strong>Replay buffer size:</strong> Large enough for diversity (100k-1M transitions), but not so large that old data dominates</li>
+        <li><strong>Epsilon schedule:</strong> Start high (1.0), decay to low (0.1 or 0.01) over training</li>
+        <li><strong>Don't panic about loss:</strong> Loss often increases during training because Q-values increase - this is normal</li>
+        <li><strong>Use Double DQN:</strong> Almost always helps with overestimation at minimal cost</li>
+        <li><strong>N-step returns:</strong> Use n=3 to n=10 for faster early learning</li>
+    </ol>
+
+    <div class="nav-links">
+        <a href="lecture_05_off_policy_actor_critic.html">&larr; Previous: Off-Policy Actor-Critic</a>
+        <a href="lecture_07_offline_rl.html">Next: Offline RL &rarr;</a>
+    </div>
+
+</body>
+</html>

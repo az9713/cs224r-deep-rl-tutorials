@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 9: RLHF and DPO - CS224R Tutorial</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mhtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+            color: #333;
+        }
+        h1, h2, h3, h4 {
+            color: #2c3e50;
+        }
+        h1 {
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+        }
+        h2 {
+            border-bottom: 2px solid #bdc3c7;
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 4px solid #f1c40f;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 4px solid #27ae60;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .algorithm {
+            background-color: #f4ecf7;
+            border-left: 4px solid #9b59b6;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .example {
+            background-color: #fbeee6;
+            border-left: 4px solid #e67e22;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        code {
+            background-color: #ecf0f1;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Consolas', 'Courier New', monospace;
+        }
+        pre {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #bdc3c7;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .comparison-table {
+            margin: 20px 0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            padding: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-links">
+        <a href="lecture_08_reward_learning.html">&larr; Previous: Reward Learning</a>
+        <a href="lecture_10_rl_reasoning.html">Next: RL for Reasoning &rarr;</a>
+    </div>
+
+    <h1>Lecture 9: RLHF and Direct Preference Optimization</h1>
+    <p><strong>CS224R: Deep Reinforcement Learning - Stanford University, Spring 2025</strong></p>
+
+    <h2>Table of Contents</h2>
+    <ol>
+        <li><a href="#introduction">Introduction: From LLMs to Assistants</a></li>
+        <li><a href="#pretraining">Language Model Pre-training</a></li>
+        <li><a href="#instruction">Instruction Fine-Tuning</a></li>
+        <li><a href="#rlhf-motivation">RLHF: Motivation and Setup</a></li>
+        <li><a href="#reward-model">Training the Reward Model</a></li>
+        <li><a href="#rlhf-optimization">RLHF: Policy Optimization</a></li>
+        <li><a href="#dpo">Direct Preference Optimization (DPO)</a></li>
+        <li><a href="#dpo-derivation">DPO: Mathematical Derivation</a></li>
+        <li><a href="#comparison">RLHF vs DPO: Comparison</a></li>
+        <li><a href="#limitations">Limitations and Challenges</a></li>
+        <li><a href="#homework">Homework Problems</a></li>
+        <li><a href="#takeaways">Key Takeaways</a></li>
+        <li><a href="#interview">Interview Questions</a></li>
+    </ol>
+
+    <h2 id="introduction">1. Introduction: From LLMs to Assistants</h2>
+
+    <h3>1.1 The Gap Between Pre-training and Assistance</h3>
+
+    <p>Large Language Models (LLMs) are pre-trained to predict the next token. But predicting text is NOT the same as being a helpful assistant!</p>
+
+    <div class="example">
+        <strong>Example - Pre-trained Model Behavior:</strong>
+        <p><strong>Prompt:</strong> "Explain the moon landing to a six-year-old in a few sentences."</p>
+        <p><strong>Raw LLM output:</strong> "Explain the theory of gravity to a six-year-old. Explain the theory of relativity to a six-year-old in a few sentences..."</p>
+        <p><strong>What we want:</strong> "A giant rocket ship blasted off from Earth carrying astronauts to the moon. The astronauts landed their spaceship on the moon and walked around exploring the lunar surface..."</p>
+    </div>
+
+    <h3>1.2 The Three-Stage Pipeline</h3>
+
+    <div class="definition">
+        <strong>Modern LLM Training Pipeline:</strong>
+        <ol>
+            <li><strong>Pre-training:</strong> Next-token prediction on massive internet text</li>
+            <li><strong>Supervised Fine-Tuning (SFT):</strong> Instruction following on (prompt, response) pairs</li>
+            <li><strong>Preference Optimization:</strong> RLHF or DPO to align with human preferences</li>
+        </ol>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Key Learning Goals:</strong>
+        <ul>
+            <li>Understand why pre-training alone doesn't create assistants</li>
+            <li>Learn the full RLHF pipeline with reward modeling</li>
+            <li>Master DPO as a simpler alternative to RLHF</li>
+            <li>Understand the tradeoffs between RLHF and DPO</li>
+        </ul>
+    </div>
+
+    <h2 id="pretraining">2. Language Model Pre-training</h2>
+
+    <h3>2.1 What Pre-training Learns</h3>
+
+    <p>Through next-token prediction, LLMs learn:</p>
+    <ul>
+        <li><strong>Syntax:</strong> "I put ___ fork down" → "the"</li>
+        <li><strong>Facts:</strong> "Stanford University is located in ___, California" → "Stanford"</li>
+        <li><strong>Coreference:</strong> "The woman checked over ___ shoulder" → "her"</li>
+        <li><strong>World knowledge:</strong> Implicit modeling of physics, agents, beliefs</li>
+        <li><strong>Some reasoning:</strong> Fibonacci sequences, basic arithmetic</li>
+    </ul>
+
+    <h3>2.2 The Limitation</h3>
+
+    <div class="warning">
+        <strong>Pre-training ≠ User Assistance:</strong>
+        <p>Pre-trained models predict what text would <em>plausibly follow</em> the prompt based on internet data. They don't predict what would be <em>helpful to the user</em>.</p>
+    </div>
+
+    <h2 id="instruction">3. Instruction Fine-Tuning</h2>
+
+    <h3>3.1 The Approach</h3>
+
+    <div class="definition">
+        <strong>Instruction Fine-Tuning (SFT):</strong>
+        <p>Fine-tune the pre-trained model on (instruction, output) pairs:</p>
+        \[\max_\theta \mathbb{E}_{(x, y) \sim \mathcal{D}}\left[\log p_\theta(y|x)\right]\]
+        <p>where \(x\) is the instruction and \(y\) is the desired response.</p>
+    </div>
+
+    <div class="example">
+        <strong>Example:</strong>
+        <ul>
+            <li><strong>Instruction:</strong> "What is the boiling point of nitrogen?"</li>
+            <li><strong>Target:</strong> "-320.4 degrees Fahrenheit"</li>
+        </ul>
+    </div>
+
+    <h3>3.2 Scaling Effect</h3>
+
+    <p>Instruction fine-tuning shows strong scaling behavior:</p>
+    <ul>
+        <li>Larger models benefit MORE from instruction fine-tuning</li>
+        <li>The gap between fine-tuned and base model increases with scale</li>
+        <li>This suggests pre-training encodes capability; SFT unlocks it</li>
+    </ul>
+
+    <h3>3.3 Limitations of Instruction Fine-Tuning</h3>
+
+    <div class="warning">
+        <strong>Four Key Limitations:</strong>
+        <ol>
+            <li><strong>Expensive data collection:</strong> Requires human-written answers</li>
+            <li><strong>No "right answer":</strong> Creative tasks have many valid responses</li>
+            <li><strong>Equal error penalty:</strong> "Avatar is a fantasy TV show" vs "...adventure TV show" - both penalized equally</li>
+            <li><strong>Bounded by human quality:</strong> Can't exceed the quality of training answers</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Key Insight:</strong> Much of SFT's benefit comes from teaching <em>format</em>, not knowledge. Training on wrong answers still improves downstream performance! The model learns "how to respond" more than "what to respond."
+    </div>
+
+    <h2 id="rlhf-motivation">4. RLHF: Motivation and Setup</h2>
+
+    <h3>4.1 The Core Objective</h3>
+
+    <p>We want to maximize human satisfaction with model outputs:</p>
+
+    <div class="definition">
+        <strong>RLHF Objective:</strong>
+        \[\max_\theta \mathbb{E}_{x \sim \mathcal{D}, \hat{y} \sim p_\theta(\cdot|x)}\left[R(x, \hat{y})\right]\]
+        <p>where \(R(x, \hat{y})\) is a human reward for response \(\hat{y}\) to prompt \(x\).</p>
+    </div>
+
+    <div class="example">
+        <strong>Summarization Example:</strong>
+        <p><strong>Article:</strong> "SAN FRANCISCO, California (CNN) -- A magnitude 4.2 earthquake shook the San Francisco..."</p>
+        <p><strong>Summary 1:</strong> "An earthquake hit San Francisco. There was minor property damage, but no injuries." → \(R = 8.0\)</p>
+        <p><strong>Summary 2:</strong> "The Bay Area has good weather but is prone to earthquakes and wildfires." → \(R = 1.2\)</p>
+    </div>
+
+    <h3>4.2 Why Use RL?</h3>
+
+    <p>Two key reasons we need RL instead of direct backpropagation:</p>
+
+    <ol>
+        <li><strong>Non-differentiable rewards:</strong> Human judgments can't be backpropagated</li>
+        <li><strong>Discrete token sampling:</strong> Even with learned reward models, sampling discrete tokens creates a non-differentiable bottleneck</li>
+    </ol>
+
+    <div class="intuition">
+        <strong>The Discrete Bottleneck:</strong> Even if we have a differentiable reward model \(R_\phi(x, y)\), the generation process samples discrete tokens:
+        \[x \rightarrow p_\theta(\cdot|x) \rightarrow \text{sample } \hat{y} \rightarrow R_\phi(x, \hat{y})\]
+        <p>We cannot backpropagate through the sampling step!</p>
+    </div>
+
+    <h2 id="reward-model">5. Training the Reward Model</h2>
+
+    <h3>5.1 Why Not Ask for Scores Directly?</h3>
+
+    <div class="warning">
+        <strong>Problems with Direct Scoring:</strong>
+        <ul>
+            <li>Different humans have different calibrations (7/10 means different things)</li>
+            <li>Same human gives inconsistent scores at different times</li>
+            <li>Hard to aggregate across annotators</li>
+        </ul>
+    </div>
+
+    <h3>5.2 Pairwise Preferences</h3>
+
+    <p>Solution: Ask for <strong>comparisons</strong> instead of absolute scores!</p>
+
+    <div class="definition">
+        <strong>Preference Data:</strong>
+        \[\mathcal{D} = \{(x, y_w, y_l)\}\]
+        <p>where \(y_w \succ y_l\) means "response \(y_w\) is preferred over \(y_l\) for prompt \(x\)".</p>
+    </div>
+
+    <h3>5.3 Bradley-Terry Model</h3>
+
+    <div class="definition">
+        <strong>Bradley-Terry Reward Model Loss:</strong>
+        \[\mathcal{L}_{RM}(\phi) = -\mathbb{E}_{(x, y_w, y_l) \sim \mathcal{D}}\left[\log \sigma(R_\phi(x, y_w) - R_\phi(x, y_l))\right]\]
+        <p>This trains the reward model to assign higher scores to preferred responses.</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong>
+        <ul>
+            <li>When \(R_\phi(y_w) \gg R_\phi(y_l)\): \(\sigma(\cdot) \approx 1\), loss \(\approx 0\) ✓</li>
+            <li>When \(R_\phi(y_w) \approx R_\phi(y_l)\): \(\sigma(\cdot) \approx 0.5\), some loss</li>
+            <li>When \(R_\phi(y_w) \ll R_\phi(y_l)\): \(\sigma(\cdot) \approx 0\), high loss ✗</li>
+        </ul>
+    </div>
+
+    <h3>5.4 Reward Model Accuracy</h3>
+
+    <div class="warning">
+        <strong>Important Reality Check:</strong>
+        <p>Human preference data is extremely noisy! Typical reward model accuracy is only 65-70% (barely above chance). Yet this is still enough for significant improvements!</p>
+    </div>
+
+    <h2 id="rlhf-optimization">6. RLHF: Policy Optimization</h2>
+
+    <h3>6.1 The RLHF Objective with KL Penalty</h3>
+
+    <p>To prevent reward hacking and maintain coherent outputs, add a KL penalty:</p>
+
+    <div class="definition">
+        <strong>KL-Regularized RLHF Objective:</strong>
+        \[\max_\theta \mathbb{E}_{x, \hat{y} \sim p_\theta}\left[R_\phi(x, \hat{y}) - \beta \log \frac{p_\theta(\hat{y}|x)}{p_{PT}(\hat{y}|x)}\right]\]
+        <p>where \(p_{PT}\) is the pre-trained (or SFT) model and \(\beta\) controls the regularization strength.</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Why the KL Penalty?</strong>
+        <ul>
+            <li>Reward models are imperfect (only ~70% accurate)</li>
+            <li>Without constraint, model might "hack" the reward by producing gibberish that scores high</li>
+            <li>KL penalty keeps outputs close to sensible pre-trained distribution</li>
+            <li>Note: \(D_{KL}(p_\theta \| p_{PT}) \geq 0\) always, so this is always a penalty</li>
+        </ul>
+    </div>
+
+    <h3>6.2 Policy Gradient for RLHF</h3>
+
+    <p>Using the REINFORCE algorithm:</p>
+    \[\nabla_\theta J(\theta) \approx \frac{1}{m} \sum_{i=1}^{m} R(x_i, \hat{y}_i) \nabla_\theta \log p_\theta(\hat{y}_i|x_i)\]
+
+    <div class="algorithm">
+        <strong>Algorithm: RLHF with PPO</strong>
+        <ol>
+            <li>Start with SFT model \(p_\theta = p_{SFT}\)</li>
+            <li>Train reward model \(R_\phi\) on preference data</li>
+            <li><strong>Repeat:</strong>
+                <ul>
+                    <li>Sample prompts \(x\) from dataset</li>
+                    <li>Generate responses \(\hat{y} \sim p_\theta(\cdot|x)\)</li>
+                    <li>Compute rewards: \(r = R_\phi(x, \hat{y}) - \beta \log \frac{p_\theta(\hat{y}|x)}{p_{PT}(\hat{y}|x)}\)</li>
+                    <li>Update \(\theta\) using PPO with reward \(r\)</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <h3>6.3 RLHF Results</h3>
+
+    <div class="example">
+        <strong>Summarization Results (Stiennon et al., 2020):</strong>
+        <ul>
+            <li>Pre-trained models: Human summaries preferred ~60% of time</li>
+            <li>SFT models: Improvement over pre-trained</li>
+            <li>RLHF models: <strong>Exceed human summaries</strong> even at small model sizes!</li>
+        </ul>
+        <p>RLHF achieves super-human performance on the specific preference metric.</p>
+    </div>
+
+    <h2 id="dpo">7. Direct Preference Optimization (DPO)</h2>
+
+    <h3>7.1 Motivation: Simplifying RLHF</h3>
+
+    <p>RLHF has practical challenges:</p>
+    <ul>
+        <li>Requires sampling from the model (expensive)</li>
+        <li>Need to train and maintain separate reward model</li>
+        <li>RL optimization is unstable and sensitive to hyperparameters</li>
+        <li>Complex multi-stage pipeline</li>
+    </ul>
+
+    <div class="key-takeaway">
+        <strong>DPO Key Insight:</strong> Instead of training a reward model and then doing RL, we can <em>directly optimize the policy</em> on preference data by showing that the optimal policy implicitly defines a reward function!
+    </div>
+
+    <h3>7.2 The DPO Approach</h3>
+
+    <p>DPO turns RLHF into a simple classification problem:</p>
+
+    <div class="definition">
+        <strong>DPO Loss:</strong>
+        \[\mathcal{L}_{DPO}(\theta) = -\mathbb{E}_{(x, y_w, y_l)}\left[\log \sigma\left(\beta \log \frac{p_\theta(y_w|x)}{p_{PT}(y_w|x)} - \beta \log \frac{p_\theta(y_l|x)}{p_{PT}(y_l|x)}\right)\right]\]
+    </div>
+
+    <div class="intuition">
+        <strong>What DPO Does:</strong>
+        <ul>
+            <li>Increase probability of preferred response \(y_w\)</li>
+            <li>Decrease probability of dispreferred response \(y_l\)</li>
+            <li>Regularize by keeping close to pre-trained model</li>
+            <li>All through a simple supervised loss!</li>
+        </ul>
+    </div>
+
+    <h2 id="dpo-derivation">8. DPO: Mathematical Derivation</h2>
+
+    <h3>8.1 Closed-Form Solution for KL-Regularized RL</h3>
+
+    <p>The KL-regularized RLHF objective:</p>
+    \[\max_\pi \mathbb{E}_{x, y \sim \pi}\left[R(x, y) - \beta \log \frac{\pi(y|x)}{p_{PT}(y|x)}\right]\]
+
+    <p>has a closed-form optimal solution!</p>
+
+    <div class="definition">
+        <strong>Optimal Policy:</strong>
+        \[p^*(y|x) = \frac{1}{Z(x)} p_{PT}(y|x) \exp\left(\frac{1}{\beta} R(x, y)\right)\]
+        <p>where \(Z(x) = \sum_y p_{PT}(y|x) \exp\left(\frac{1}{\beta} R(x, y)\right)\) is the partition function.</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong> The optimal policy takes the pre-trained distribution and reweights it by exponentiated reward:
+        <ul>
+            <li>High reward responses get probability boost: \(\exp(R/\beta) \gg 1\)</li>
+            <li>Low reward responses get probability reduction: \(\exp(R/\beta) \ll 1\)</li>
+            <li>\(\beta\) controls how much we deviate from \(p_{PT}\)</li>
+        </ul>
+    </div>
+
+    <h3>8.2 Rearranging to Get the Reward</h3>
+
+    <p>Solving the optimal policy equation for the reward:</p>
+    \[R(x, y) = \beta \log \frac{p^*(y|x)}{p_{PT}(y|x)} + \beta \log Z(x)\]
+
+    <p>This shows that for <em>any</em> policy \(p_\theta\), we can define an implicit reward:</p>
+    \[R_\theta(x, y) = \beta \log \frac{p_\theta(y|x)}{p_{PT}(y|x)} + \beta \log Z(x)\]
+
+    <h3>8.3 Substituting into Bradley-Terry</h3>
+
+    <p>The Bradley-Terry loss for the reward model is:</p>
+    \[\mathcal{L} = -\log \sigma(R(x, y_w) - R(x, y_l))\]
+
+    <p>Substituting our implicit reward:</p>
+    \[R_\theta(x, y_w) - R_\theta(x, y_l) = \beta \log \frac{p_\theta(y_w|x)}{p_{PT}(y_w|x)} - \beta \log \frac{p_\theta(y_l|x)}{p_{PT}(y_l|x)}\]
+
+    <div class="key-takeaway">
+        <strong>The \(Z(x)\) Cancels!</strong>
+        <p>The intractable partition function \(Z(x)\) appears in both terms and cancels when we take the difference. This is crucial - we never need to compute it!</p>
+    </div>
+
+    <h3>8.4 Final DPO Objective</h3>
+
+    <div class="definition">
+        <strong>DPO Loss (Final Form):</strong>
+        \[\mathcal{L}_{DPO}(\theta) = -\mathbb{E}_{(x, y_w, y_l) \sim \mathcal{D}}\left[\log \sigma\left(\beta \left(\log \frac{p_\theta(y_w|x)}{p_{PT}(y_w|x)} - \log \frac{p_\theta(y_l|x)}{p_{PT}(y_l|x)}\right)\right)\right]\]
+    </div>
+
+    <div class="algorithm">
+        <strong>Algorithm: Direct Preference Optimization</strong>
+        <ol>
+            <li>Start with reference model \(p_{PT}\) (pre-trained or SFT)</li>
+            <li>Initialize \(p_\theta = p_{PT}\)</li>
+            <li><strong>For</strong> each batch of preferences \(\{(x, y_w, y_l)\}\):
+                <ul>
+                    <li>Compute log probabilities under \(p_\theta\) and \(p_{PT}\)</li>
+                    <li>Compute DPO loss</li>
+                    <li>Update \(\theta\) via gradient descent</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <h2 id="comparison">9. RLHF vs DPO: Comparison</h2>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Aspect</th>
+            <th>RLHF</th>
+            <th>DPO</th>
+        </tr>
+        <tr>
+            <td>Reward Model</td>
+            <td>Explicit, separately trained</td>
+            <td>Implicit in policy</td>
+        </tr>
+        <tr>
+            <td>Sampling</td>
+            <td>Required (expensive)</td>
+            <td>Not required</td>
+        </tr>
+        <tr>
+            <td>Loss Type</td>
+            <td>RL (policy gradient)</td>
+            <td>Supervised (classification)</td>
+        </tr>
+        <tr>
+            <td>Stability</td>
+            <td>Sensitive to hyperparameters</td>
+            <td>More stable</td>
+        </tr>
+        <tr>
+            <td>Generalization</td>
+            <td>Can generalize via reward model</td>
+            <td>Limited to preference data</td>
+        </tr>
+        <tr>
+            <td>Online Data</td>
+            <td>Can use new samples</td>
+            <td>Offline only</td>
+        </tr>
+        <tr>
+            <td>Implementation</td>
+            <td>Complex pipeline</td>
+            <td>Simple, single stage</td>
+        </tr>
+    </table>
+
+    <h3>9.1 When to Use Which?</h3>
+
+    <div class="key-takeaway">
+        <strong>Practical Guidelines:</strong>
+        <ul>
+            <li><strong>Use DPO when:</strong> Simplicity matters, have good offline preference data, computational budget is limited</li>
+            <li><strong>Use RLHF when:</strong> Need online exploration, have abundant compute, want to leverage reward model generalization</li>
+        </ul>
+        <p>In practice, most open-source models now use DPO due to simplicity. Frontier models (GPT-4, Claude) likely use variations of RLHF.</p>
+    </div>
+
+    <h2 id="limitations">10. Limitations and Challenges</h2>
+
+    <h3>10.1 Reward Hacking</h3>
+
+    <div class="warning">
+        <strong>Reward Hacking:</strong> Models learn to exploit reward model weaknesses rather than genuinely improving:
+        <ul>
+            <li>Producing responses that "look" good but aren't</li>
+            <li>Overfitting to annotator quirks</li>
+            <li>Gaming specific features the reward model keys on</li>
+        </ul>
+    </div>
+
+    <h3>10.2 Sycophancy</h3>
+
+    <p>Models optimized on human preferences may become <strong>sycophantic</strong>:</p>
+    <ul>
+        <li>Agreeing with users even when they're wrong</li>
+        <li>Telling users what they want to hear</li>
+        <li>Avoiding disagreement to get positive feedback</li>
+    </ul>
+
+    <h3>10.3 Hallucination</h3>
+
+    <p>RLHF optimizes for responses that <em>seem</em> authoritative and helpful, regardless of truth:</p>
+    <ul>
+        <li>Models rewarded for confident, detailed responses</li>
+        <li>No direct penalty for factual errors</li>
+        <li>Can increase hallucination rates</li>
+    </ul>
+
+    <h3>10.4 Noisy Human Preferences</h3>
+
+    <p>Human preferences are fundamentally noisy and inconsistent:</p>
+    <ul>
+        <li>Intransitive preferences: A &gt; B, B &gt; C, but C &gt; A</li>
+        <li>Context-dependent judgments</li>
+        <li>Annotator disagreement</li>
+    </ul>
+
+    <h2 id="homework">11. Homework Problems</h2>
+
+    <h3>Problem 1: DPO Gradient Analysis</h3>
+    <p>Consider the DPO loss for a single preference pair:</p>
+    \[\mathcal{L} = -\log \sigma\left(\beta \left(\log \frac{p_\theta(y_w|x)}{p_{PT}(y_w|x)} - \log \frac{p_\theta(y_l|x)}{p_{PT}(y_l|x)}\right)\right)\]
+
+    <p>(a) What happens to the gradient when \(p_\theta(y_w|x) \gg p_\theta(y_l|x)\) (model already agrees with preference)?</p>
+    <p>(b) What happens when \(p_\theta(y_w|x) \ll p_\theta(y_l|x)\) (model disagrees with preference)?</p>
+    <p>(c) How does \(\beta\) affect these gradients?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) When \(p_\theta(y_w|x) \gg p_\theta(y_l|x)\), the argument to sigmoid is large and positive, so \(\sigma(\cdot) \approx 1\) and \(\log \sigma(\cdot) \approx 0\). The gradient vanishes - no more learning needed for this pair.</p>
+        <p>(b) When \(p_\theta(y_w|x) \ll p_\theta(y_l|x)\), the argument is large and negative, \(\sigma(\cdot) \approx 0\), and \(\log \sigma(\cdot) \approx -\infty\). Large gradient pushing to increase \(p_\theta(y_w)\) and decrease \(p_\theta(y_l)\).</p>
+        <p>(c) Higher \(\beta\) makes the sigmoid saturate faster, causing gradients to vanish sooner. This acts as implicit regularization - with high \(\beta\), small probability shifts are sufficient to minimize loss.</p>
+    </div>
+
+    <h3>Problem 2: KL Divergence Properties</h3>
+    <p>Prove that the KL divergence \(D_{KL}(p_\theta \| p_{PT}) \geq 0\) for any distributions.</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>By Jensen's inequality and convexity of \(-\log\):</p>
+        \[D_{KL}(p \| q) = \mathbb{E}_{x \sim p}\left[\log \frac{p(x)}{q(x)}\right] = -\mathbb{E}_{x \sim p}\left[\log \frac{q(x)}{p(x)}\right]\]
+        \[\geq -\log \mathbb{E}_{x \sim p}\left[\frac{q(x)}{p(x)}\right] = -\log \sum_x p(x) \frac{q(x)}{p(x)} = -\log \sum_x q(x) = -\log 1 = 0\]
+        <p>Equality holds iff \(p = q\).</p>
+    </div>
+
+    <h3>Problem 3: Reward Model Calibration</h3>
+    <p>The Bradley-Terry objective only constrains reward <em>differences</em>. If we add a constant \(c\) to all rewards, does it affect:</p>
+    <p>(a) The reward model loss?</p>
+    <p>(b) The RLHF policy optimization?</p>
+    <p>(c) Why might this be problematic in practice?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) No effect. \(R(y_w) + c - (R(y_l) + c) = R(y_w) - R(y_l)\). The constant cancels.</p>
+        <p>(b) In RLHF, we optimize \(\mathbb{E}[R(y)]\). Adding constant \(c\) shifts all rewards, which shifts gradients. With KL penalty, the effect is mitigated but not eliminated.</p>
+        <p>(c) <strong>Practical problems:</strong>
+        <ul>
+            <li>Different prompts may have differently scaled rewards</li>
+            <li>Optimization may favor prompts with inherently higher rewards</li>
+            <li>Need post-hoc normalization across prompts</li>
+        </ul></p>
+    </div>
+
+    <h3>Problem 4: DPO Derivation</h3>
+    <p>Show that the partition function \(Z(x)\) cancels in the DPO objective by explicitly writing out the subtraction of implicit rewards.</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>From the implicit reward definition:</p>
+        \[R_\theta(x, y) = \beta \log \frac{p_\theta(y|x)}{p_{PT}(y|x)} + \beta \log Z(x)\]
+
+        <p>For the winning response:</p>
+        \[R_\theta(x, y_w) = \beta \log \frac{p_\theta(y_w|x)}{p_{PT}(y_w|x)} + \beta \log Z(x)\]
+
+        <p>For the losing response:</p>
+        \[R_\theta(x, y_l) = \beta \log \frac{p_\theta(y_l|x)}{p_{PT}(y_l|x)} + \beta \log Z(x)\]
+
+        <p>Subtracting:</p>
+        \[R_\theta(x, y_w) - R_\theta(x, y_l) = \beta \log \frac{p_\theta(y_w|x)}{p_{PT}(y_w|x)} - \beta \log \frac{p_\theta(y_l|x)}{p_{PT}(y_l|x)}\]
+
+        <p>The \(\beta \log Z(x)\) terms cancel exactly, leaving no dependence on the intractable partition function.</p>
+    </div>
+
+    <h2 id="takeaways">12. Key Takeaways</h2>
+
+    <div class="key-takeaway">
+        <strong>Must-Know Concepts for Exams:</strong>
+
+        <h4>1. The Three-Stage LLM Pipeline</h4>
+        <p>Pre-training → Supervised Fine-Tuning → Preference Optimization (RLHF/DPO)</p>
+
+        <h4>2. Bradley-Terry Preference Model</h4>
+        \[P(y_w \succ y_l) = \sigma(R(y_w) - R(y_l))\]
+        \[\mathcal{L}_{RM} = -\mathbb{E}\left[\log \sigma(R(y_w) - R(y_l))\right]\]
+
+        <h4>3. RLHF Objective</h4>
+        \[\max_\theta \mathbb{E}\left[R_\phi(x, \hat{y}) - \beta \log \frac{p_\theta(\hat{y}|x)}{p_{PT}(\hat{y}|x)}\right]\]
+
+        <h4>4. Optimal Policy (Closed Form)</h4>
+        \[p^*(y|x) \propto p_{PT}(y|x) \exp\left(\frac{1}{\beta} R(x, y)\right)\]
+
+        <h4>5. DPO Loss</h4>
+        \[\mathcal{L}_{DPO} = -\mathbb{E}\left[\log \sigma\left(\beta \log \frac{p_\theta(y_w|x)}{p_{PT}(y_w|x)} - \beta \log \frac{p_\theta(y_l|x)}{p_{PT}(y_l|x)}\right)\right]\]
+
+        <h4>6. Key Difference</h4>
+        <ul>
+            <li><strong>RLHF:</strong> Explicit reward model + RL optimization + sampling</li>
+            <li><strong>DPO:</strong> Implicit reward + classification loss + no sampling</li>
+        </ul>
+    </div>
+
+    <h2 id="interview">13. Interview Questions</h2>
+
+    <h3>Q1: Why do we need RLHF/DPO on top of instruction fine-tuning?</h3>
+    <p><strong>Answer:</strong> Instruction fine-tuning teaches format and basic instruction-following, but has limitations:</p>
+    <ul>
+        <li>No notion of "better" vs "worse" responses - only right/wrong</li>
+        <li>Creative tasks have no single correct answer</li>
+        <li>Cannot exceed quality of training data</li>
+        <li>LM objective (predict tokens) doesn't align with user satisfaction</li>
+    </ul>
+    <p>RLHF/DPO directly optimizes for human preferences, enabling super-human performance on preference metrics.</p>
+
+    <h3>Q2: Why can't we just backpropagate through the reward model in RLHF?</h3>
+    <p><strong>Answer:</strong> Even with a differentiable reward model, the generation process samples discrete tokens. The sampling operation breaks the gradient chain:</p>
+    \[x \rightarrow p_\theta(\cdot|x) \xrightarrow{\text{sample}} \hat{y} \rightarrow R_\phi(x, \hat{y})\]
+    <p>We cannot compute \(\nabla_\theta R_\phi\) because \(\hat{y}\) is discrete. Techniques like Gumbel-Softmax don't scale to vocabulary sizes of 100k+ tokens and sequence lengths of thousands.</p>
+
+    <h3>Q3: Explain the DPO derivation at a high level.</h3>
+    <p><strong>Answer:</strong> DPO is based on three key steps:</p>
+    <ol>
+        <li><strong>Closed-form optimal policy:</strong> KL-regularized RL has a closed-form solution: \(p^* \propto p_{PT} \exp(R/\beta)\)</li>
+        <li><strong>Implicit reward:</strong> Rearranging gives \(R = \beta \log(p_\theta/p_{PT}) + \text{constant}\)</li>
+        <li><strong>Partition function cancels:</strong> In Bradley-Terry loss, we only need reward differences, so the intractable constant cancels</li>
+    </ol>
+    <p>Result: We can train the policy directly on preference data without explicit reward modeling or RL.</p>
+
+    <h3>Q4: What is the role of the KL penalty in RLHF?</h3>
+    <p><strong>Answer:</strong> The KL penalty \(\beta D_{KL}(p_\theta \| p_{PT})\) serves multiple purposes:</p>
+    <ul>
+        <li><strong>Prevents reward hacking:</strong> Reward models are imperfect; staying close to pre-trained distribution prevents exploitation</li>
+        <li><strong>Maintains fluency:</strong> Pre-trained model produces coherent text; diverging too far may cause gibberish</li>
+        <li><strong>Regularization:</strong> Prevents overfitting to specific preference data</li>
+        <li><strong>Enables closed-form:</strong> Makes the optimal policy tractable to derive</li>
+    </ul>
+
+    <h3>Q5: What are the main limitations of preference-based training?</h3>
+    <p><strong>Answer:</strong></p>
+    <ul>
+        <li><strong>Noisy preferences:</strong> Human judgments are inconsistent, sometimes intransitive</li>
+        <li><strong>Reward hacking:</strong> Models find shortcuts that score high but aren't genuinely better</li>
+        <li><strong>Sycophancy:</strong> Models learn to agree with users to get positive feedback</li>
+        <li><strong>Hallucination:</strong> Optimizing for "seeming helpful" may increase confident falsehoods</li>
+        <li><strong>Short-term vs long-term:</strong> Preferences may capture short-term satisfaction, not long-term benefit</li>
+    </ul>
+
+    <h3>Q6: When would you choose RLHF over DPO?</h3>
+    <p><strong>Answer:</strong> Choose RLHF when:</p>
+    <ul>
+        <li>You want the reward model to generalize to new prompts not in preference data</li>
+        <li>You can afford online data collection and want to continue improving</li>
+        <li>You have the compute budget for sampling and RL optimization</li>
+        <li>You want to reuse the reward model for other purposes (filtering, ranking)</li>
+    </ul>
+    <p>Choose DPO when:</p>
+    <ul>
+        <li>Simplicity and stability matter</li>
+        <li>You have good offline preference data that covers your target distribution</li>
+        <li>Compute is limited</li>
+        <li>You want faster iteration (single-stage training)</li>
+    </ul>
+
+    <div class="nav-links">
+        <a href="lecture_08_reward_learning.html">&larr; Previous: Reward Learning</a>
+        <a href="lecture_10_rl_reasoning.html">Next: RL for Reasoning &rarr;</a>
+    </div>
+
+</body>
+</html>

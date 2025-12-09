@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 11: Model-Based Reinforcement Learning | CS224R Deep RL</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1, h2, h3, h4 {
+            color: #2c3e50;
+            margin-top: 1.5em;
+        }
+        h1 {
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            border-bottom: 2px solid #e74c3c;
+            padding-bottom: 10px;
+            font-size: 1.7em;
+        }
+        h3 {
+            color: #8e44ad;
+            font-size: 1.4em;
+        }
+        .definition {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .definition h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .intuition {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .intuition h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .warning {
+            background: linear-gradient(135deg, #ff9a56 0%, #ff6b6b 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .warning h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .key-takeaway {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .key-takeaway h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .algorithm {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+        }
+        .algorithm h4 {
+            color: #3498db;
+            margin-top: 0;
+        }
+        .example {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .example h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background: #3498db;
+            color: white;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .math-block {
+            background: white;
+            padding: 20px;
+            border-left: 4px solid #9b59b6;
+            margin: 20px 0;
+            overflow-x: auto;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .homework {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            color: #333;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .homework h4 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        .solution {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 10px;
+            border-left: 4px solid #27ae60;
+        }
+        .interview {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            color: #333;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .interview h4 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        code {
+            background: #e8e8e8;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            padding: 10px 0;
+            border-top: 1px solid #ddd;
+            border-bottom: 1px solid #ddd;
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+        .highlight {
+            background: #ffffcc;
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Lecture 11: Model-Based Reinforcement Learning</h1>
+
+    <div class="nav-links">
+        <a href="lecture_10_rl_reasoning.html">&larr; Previous: RL for Reasoning</a>
+        <a href="lecture_12_multi_task_rl.html">Next: Multi-Task & Goal-Conditioned RL &rarr;</a>
+    </div>
+
+    <h2>1. Introduction: The Big Picture</h2>
+
+    <p>Model-Based Reinforcement Learning (MBRL) represents a fundamentally different approach to RL: instead of learning what actions to take directly (model-free), we first learn <strong>how the world works</strong> and then use that knowledge to make decisions.</p>
+
+    <div class="definition">
+        <h4>Definition: Model-Based RL</h4>
+        <p><strong>Model-Based RL</strong> learns a dynamics model \(f_\phi(s_t, a_t) \rightarrow s_{t+1}\) that predicts how states evolve given actions. This learned "simulator" can then be used for:</p>
+        <ul>
+            <li><strong>Planning:</strong> Optimizing action sequences by simulating their consequences</li>
+            <li><strong>Data Generation:</strong> Generating synthetic experience to augment real data</li>
+            <li><strong>Policy Learning:</strong> Training policies more efficiently with model-generated rollouts</li>
+        </ul>
+    </div>
+
+    <h3>1.1 Where Does MBRL Fit in the Algorithm Landscape?</h3>
+
+    <p>Before diving into MBRL, let's recall the algorithm taxonomy we've built throughout the course:</p>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Category</th>
+            <th>Examples</th>
+            <th>Key Property</th>
+        </tr>
+        <tr>
+            <td><strong>On-Policy RL</strong></td>
+            <td>REINFORCE, Vanilla PG</td>
+            <td>Only uses data from current policy</td>
+        </tr>
+        <tr>
+            <td><strong>Off-Policy RL</strong></td>
+            <td>PPO, Importance Sampling</td>
+            <td>Can reuse recent policy data</td>
+        </tr>
+        <tr>
+            <td><strong>Off-Policy with Replay</strong></td>
+            <td>DQN, SAC</td>
+            <td>Reuses data from many past policies</td>
+        </tr>
+        <tr>
+            <td><strong>Offline RL</strong></td>
+            <td>AWR, AWAC, IQL, CQL</td>
+            <td>No online data collection</td>
+        </tr>
+        <tr>
+            <td><strong>Imitation Learning</strong></td>
+            <td>BC, DAgger</td>
+            <td>Requires expert data, no reward</td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <h4>Key Insight</h4>
+        <p>MBRL is <strong>orthogonal</strong> to all these categories! You can apply model-based techniques to on-policy, off-policy, offline RL, and more. It's an <em>approach</em> rather than a specific algorithm class.</p>
+    </div>
+
+    <h3>1.2 What Does a "Learned Simulator" Look Like?</h3>
+
+    <p>The core of MBRL is learning a predictive model of state transitions:</p>
+
+    <div class="math-block">
+        <p><strong>Forward Dynamics Model:</strong></p>
+        $$\hat{s}_{t+1} = f_\phi(s_t, a_t)$$
+        <p>or probabilistically:</p>
+        $$p_\phi(s_{t+1} | s_t, a_t)$$
+    </div>
+
+    <p>Different domains require different modeling approaches:</p>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Domain</th>
+            <th>Model Type</th>
+            <th>Notes</th>
+        </tr>
+        <tr>
+            <td>Games (Chess, Go)</td>
+            <td>Known rules</td>
+            <td>No learning needed for dynamics!</td>
+        </tr>
+        <tr>
+            <td>Physical Systems</td>
+            <td>Physics-informed models</td>
+            <td>Maybe just learn friction coefficients</td>
+        </tr>
+        <tr>
+            <td>Robotics</td>
+            <td>Neural network</td>
+            <td>Learn end-to-end from data</td>
+        </tr>
+        <tr>
+            <td>Video Prediction</td>
+            <td>Diffusion/Autoregressive models</td>
+            <td>Sora, Veo 2 style models</td>
+        </tr>
+        <tr>
+            <td>Finance</td>
+            <td>Time series models</td>
+            <td>Often partially observable</td>
+        </tr>
+    </table>
+
+    <h2>2. Learning Dynamics Models</h2>
+
+    <h3>2.1 Supervised Learning Approach</h3>
+
+    <p>The simplest approach is supervised learning on transition data:</p>
+
+    <div class="algorithm">
+        <h4>Algorithm: Basic Dynamics Model Learning</h4>
+        <pre>
+Given: Dataset D = {(s_i, a_i, s'_i)} collected by some policy π_0
+
+1. Initialize model parameters φ randomly
+
+2. Minimize prediction error:
+   φ* = argmin_φ Σ_i ||f_φ(s_i, a_i) - s'_i||²
+
+3. Train using standard gradient descent:
+   φ ← φ - α ∇_φ Σ_i ||f_φ(s_i, a_i) - s'_i||²
+        </pre>
+    </div>
+
+    <h3>2.2 Learning in Latent Spaces</h3>
+
+    <p>For high-dimensional observations (images), predicting raw pixels is expensive and potentially unnecessary:</p>
+
+    <div class="intuition">
+        <h4>Latent Space Dynamics</h4>
+        <p>Instead of predicting \(s_{t+1}\) directly (e.g., a 256×256 image), we can:</p>
+        <ol>
+            <li><strong>Encode:</strong> Map observations to latent space: \(z_t = \text{Encoder}(s_t)\)</li>
+            <li><strong>Predict:</strong> Model dynamics in latent space: \(\hat{z}_{t+1} = f_\phi(z_t, a_t)\)</li>
+            <li><strong>Decode (if needed):</strong> \(\hat{s}_{t+1} = \text{Decoder}(\hat{z}_{t+1})\)</li>
+        </ol>
+        <p>This discards irrelevant details (exact road texture, background objects) while preserving task-relevant information.</p>
+    </div>
+
+    <h3>2.3 Reward Model Learning</h3>
+
+    <div class="warning">
+        <h4>Don't Forget the Reward!</h4>
+        <p>If you're using the dynamics model for planning, you need to predict rewards too:</p>
+        $$\hat{r}_{t+1} = r_\psi(s_t, a_t, s_{t+1})$$
+        <p>Sometimes rewards are known (e.g., forward velocity for locomotion, distance to goal). When they're not, use the reward learning techniques from Lecture 8.</p>
+    </div>
+
+    <h2>3. Using Dynamics Models: Planning</h2>
+
+    <h3>3.1 The Planning Objective</h3>
+
+    <p>With a learned dynamics model, we can directly optimize action sequences:</p>
+
+    <div class="math-block">
+        <p><strong>Planning Objective:</strong></p>
+        $$\hat{a}_{t:t+H}^* = \arg\max_{a_t, a_{t+1}, \ldots, a_{t+H-1}} \sum_{t'=t}^{t+H-1} r(s_{t'}, a_{t'})$$
+        <p>where future states are computed using the learned model:</p>
+        $$\hat{s}_{t'+1} = f_\phi(s_{t'}, a_{t'})$$
+    </div>
+
+    <p>This is fundamentally different from model-free RL:</p>
+
+    <div class="intuition">
+        <h4>Planning vs Policy Learning</h4>
+        <p><strong>Model-Free:</strong> Learn \(\pi(a|s)\) that maps states to actions. At test time, just evaluate \(\pi\).</p>
+        <p><strong>Planning:</strong> At each state, <em>optimize</em> the action sequence by imagining futures. No explicit policy is learned - the "policy" is the optimization process itself.</p>
+    </div>
+
+    <h3>3.2 Gradient-Based Planning</h3>
+
+    <p>If the dynamics model \(f_\phi\) is differentiable, we can backpropagate through time:</p>
+
+    <div class="algorithm">
+        <h4>Algorithm: Gradient-Based Planning</h4>
+        <pre>
+Given: Dynamics model f_φ, reward model r_ψ, current state s_t, horizon H
+
+1. Initialize actions: a_t, a_{t+1}, ..., a_{t+H-1} ~ N(0, I)
+
+2. Repeat until convergence:
+   a. Forward pass: Compute trajectory under current actions
+      for t' = t to t+H-1:
+          s_{t'+1} = f_φ(s_{t'}, a_{t'})
+          r_{t'} = r_ψ(s_{t'}, a_{t'})
+
+   b. Compute gradient via chain rule:
+      ∇_a J = ∇_a Σ r(s_{t'}, a_{t'})
+            = Σ [∂r/∂s · ∂s/∂a + ∂r/∂a]
+
+   c. Update actions:
+      a_{t:t+H} ← a_{t:t+H} + α · ∇_a J
+
+3. Return optimized action sequence a_t*, a_{t+1}*, ..., a_{t+H-1}*
+        </pre>
+    </div>
+
+    <div class="math-block">
+        <p><strong>Gradient Computation (Chain Rule):</strong></p>
+        $$\frac{\partial}{\partial a_t} \sum_{t'=t}^{t+H-1} r_{t'} = \sum_{t'=t}^{t+H-1} \left[ \frac{\partial r_{t'}}{\partial s_{t'}} \cdot \frac{\partial s_{t'}}{\partial a_t} + \frac{\partial r_{t'}}{\partial a_t} \right]$$
+
+        <p>The state gradient involves unrolling through the dynamics:</p>
+        $$\frac{\partial s_{t+k}}{\partial a_t} = \frac{\partial f_\phi}{\partial s_{t+k-1}} \cdot \frac{\partial s_{t+k-1}}{\partial a_t} + \frac{\partial f_\phi}{\partial a_t} \cdot \mathbf{1}[k=1]$$
+    </div>
+
+    <h3>3.3 Sampling-Based Planning</h3>
+
+    <p>When gradients are unavailable (discrete actions, non-differentiable rewards), we use sampling-based optimization:</p>
+
+    <div class="definition">
+        <h4>Definition: Sampling-Based (0th Order) Optimization</h4>
+        <p>Instead of computing gradients, evaluate many candidate solutions and select the best. This is "derivative-free" or "black-box" optimization.</p>
+    </div>
+
+    <h4>Random Shooting</h4>
+
+    <div class="algorithm">
+        <h4>Algorithm: Random Shooting</h4>
+        <pre>
+Given: Dynamics model f_φ, current state s_t, horizon H, N samples
+
+1. Sample N action sequences:
+   A^1, A^2, ..., A^N ~ p(A)  where A = (a_t, ..., a_{t+H-1})
+   (p(A) could be uniform or Gaussian)
+
+2. For each sequence A^i:
+   a. Simulate trajectory: s_{t+1}^i = f_φ(s_t, a_t^i), ...
+   b. Compute return: J(A^i) = Σ_{t'=t}^{t+H-1} r(s_{t'}^i, a_{t'}^i)
+
+3. Return best sequence:
+   A* = argmax_i J(A^i)
+        </pre>
+    </div>
+
+    <h4>Cross-Entropy Method (CEM)</h4>
+
+    <p>CEM iteratively refines the sampling distribution to focus on high-reward regions:</p>
+
+    <div class="algorithm">
+        <h4>Algorithm: Cross-Entropy Method (CEM)</h4>
+        <pre>
+Given: Dynamics model f_φ, current state s_t, horizon H
+       N samples, M elites (M < N), K iterations
+
+1. Initialize distribution: p(A) = Uniform or N(0, σ²I)
+
+2. For iteration k = 1 to K:
+   a. Sample: A^1, ..., A^N ~ p(A)
+
+   b. Evaluate: J(A^i) = Σ_t r(s_t, a_t) using f_φ to simulate
+
+   c. Select elites: Pick top M sequences with highest J
+      Let these be A^{i_1}, ..., A^{i_M}
+
+   d. Refit distribution:
+      μ_new = (1/M) Σ_m A^{i_m}
+      σ_new² = (1/M) Σ_m (A^{i_m} - μ_new)²
+      p(A) ← N(μ_new, σ_new²I)
+
+3. Return: μ_new (mean of final distribution) or best sample
+        </pre>
+    </div>
+
+    <div class="warning">
+        <h4>CEM vs Cross-Entropy Loss</h4>
+        <p>Don't confuse the Cross-Entropy <em>Method</em> (an optimization algorithm) with the cross-entropy <em>loss</em> (a classification objective). They're completely different concepts with similar names!</p>
+    </div>
+
+    <h3>3.4 Comparing Optimization Methods</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Property</th>
+            <th>Gradient-Based</th>
+            <th>Sampling-Based (CEM)</th>
+        </tr>
+        <tr>
+            <td>Scalability</td>
+            <td>Excellent for high dimensions</td>
+            <td>Poor for high dimensions</td>
+        </tr>
+        <tr>
+            <td>Parallelization</td>
+            <td>Sequential by nature</td>
+            <td>Highly parallelizable</td>
+        </tr>
+        <tr>
+            <td>Gradient Requirement</td>
+            <td>Requires differentiable model</td>
+            <td>No gradients needed</td>
+        </tr>
+        <tr>
+            <td>Discrete Actions</td>
+            <td>Challenging</td>
+            <td>Natural fit</td>
+        </tr>
+        <tr>
+            <td>Landscape Sensitivity</td>
+            <td>Needs smooth landscape</td>
+            <td>More robust to local optima</td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <h4>Why CEM Works for Planning</h4>
+        <p>Planning horizons are typically short (H ≈ 10-50), so the action sequence dimensionality is \(H \times |A|\). For simple robots with ~10 action dimensions and H=30, that's only 300 dimensions - manageable for CEM.</p>
+        <p>In contrast, neural network training involves millions of parameters - gradient descent is essential there.</p>
+    </div>
+
+    <h2>4. Critical Challenges in Planning</h2>
+
+    <h3>4.1 Distribution Mismatch</h3>
+
+    <div class="warning">
+        <h4>The Cliff Problem</h4>
+        <p>Consider navigating terrain: you collect data going left/right at the base, but never explore near the cliff edge. The model learns "going right increases elevation." Following this leads you off the cliff!</p>
+        $$p_{\pi_0}(s) \neq p_{\pi_{\text{final}}}(s)$$
+        <p>The model is only accurate where data was collected.</p>
+    </div>
+
+    <p><strong>Solution: Iterative Data Collection</strong></p>
+
+    <div class="algorithm">
+        <h4>Algorithm: Planning with Model Updates</h4>
+        <pre>
+1. Collect initial data D with policy π_0
+2. Train dynamics model f_φ on D
+
+3. Repeat:
+   a. Plan actions using f_φ
+   b. Execute actions in real environment
+   c. Add new transitions (s, a, s') to D
+   d. Retrain model f_φ on expanded D
+
+4. Eventually, D covers the states visited by optimal policy
+        </pre>
+    </div>
+
+    <h3>4.2 Open-Loop vs Closed-Loop Execution</h3>
+
+    <div class="definition">
+        <h4>Definition: Open vs Closed Loop</h4>
+        <p><strong>Open-Loop:</strong> Plan \(a_t, \ldots, a_{t+H-1}\), then execute ALL of them without feedback</p>
+        <p><strong>Closed-Loop:</strong> Plan \(a_t, \ldots, a_{t+H-1}\), execute only \(a_t\), observe \(s_{t+1}\), then replan</p>
+    </div>
+
+    <div class="intuition">
+        <h4>When Open-Loop Fails</h4>
+        <p>Open-loop is dangerous when:</p>
+        <ul>
+            <li><strong>Stochastic environments:</strong> The world evolves differently than predicted</li>
+            <li><strong>Model errors:</strong> Small prediction errors compound over time</li>
+            <li><strong>Perturbations:</strong> External disturbances push you off the planned trajectory</li>
+        </ul>
+        <p>Closed-loop replanning corrects for all these by re-observing the true state.</p>
+    </div>
+
+    <h3>4.3 Model-Predictive Control (MPC)</h3>
+
+    <div class="algorithm">
+        <h4>Algorithm: Model-Predictive Control (MPC)</h4>
+        <pre>
+Given: Dynamics model f_φ, reward function r, horizon H, replan frequency k
+
+1. Initialize data buffer D
+
+2. For each episode:
+   While not done:
+     a. Observe current state s_t
+
+     b. Plan: a_t*, ..., a_{t+H-1}* = argmax Σ r(s_{t'}, a_{t'})
+        using f_φ for simulation (via CEM or gradient descent)
+
+     c. Execute first k actions: a_t*, ..., a_{t+k-1}*
+
+     d. Collect transitions: add (s_{t'}, a_{t'}, s_{t'+1}) to D
+
+     e. t ← t + k
+
+3. Periodically retrain f_φ on D
+        </pre>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>MPC: Key Properties</h4>
+        <ul>
+            <li><strong>Robust to model errors:</strong> Replanning corrects for prediction mistakes</li>
+            <li><strong>Handles non-determinism:</strong> Reacts to stochastic outcomes</li>
+            <li><strong>Compute intensive:</strong> Must solve optimization at every step</li>
+            <li><strong>Warm starting:</strong> Initialize new plan from previous (shifted by k steps)</li>
+        </ul>
+    </div>
+
+    <h4>Warm Starting for Efficiency</h4>
+
+    <p>When replanning, don't start from scratch:</p>
+
+    <div class="math-block">
+        $$\text{Previous plan: } [a_t^*, a_{t+1}^*, \ldots, a_{t+H-1}^*]$$
+        $$\text{Warm start for next: } [a_{t+1}^*, a_{t+2}^*, \ldots, a_{t+H-1}^*, a_{\text{random}}]$$
+    </div>
+
+    <p>This provides a good initialization and encourages commitment to previous decisions (reducing oscillation between equally-good paths).</p>
+
+    <h2>5. Using Models for Data Generation</h2>
+
+    <h3>5.1 Model-Based Policy Optimization (MBPO)</h3>
+
+    <p>Instead of planning at test time, we can use the model to generate synthetic data for training a policy:</p>
+
+    <div class="intuition">
+        <h4>Key Idea: Augment Data with Model Rollouts</h4>
+        <p>Real data is expensive. Model-generated data is cheap. Combine them intelligently!</p>
+    </div>
+
+    <h4>Full Trajectories from Initial States?</h4>
+
+    <p><strong>Problem:</strong> Model errors compound over long horizons. A 1% error per step becomes 40% error after 50 steps.</p>
+
+    <h4>Short Rollouts from All States!</h4>
+
+    <div class="algorithm">
+        <h4>Algorithm: Model-Based Policy Optimization (MBPO)</h4>
+        <pre>
+Initialize: Policy π_φ, dynamics model f_θ, env buffer D_env, model buffer D_model
+
+1. Collect data using π_φ in real environment, add to D_env
+
+2. Train dynamics model f_θ using D_env
+
+3. For each state s in D_env:
+   a. Perform short model rollout (k steps) from s using π_φ
+      Generate: (s, a, r, s'), (s', a', r', s''), ...
+
+   b. Add generated transitions to D_model
+
+4. Update policy π_φ using D_model (and optionally D_env)
+   with any model-free algorithm (SAC, PPO, etc.)
+
+5. Repeat from step 1
+        </pre>
+    </div>
+
+    <div class="intuition">
+        <h4>Why Short Rollouts from All States?</h4>
+        <p><strong>Short rollouts (k ≈ 1-5):</strong> Model errors don't compound much</p>
+        <p><strong>From all states:</strong> We get coverage across the entire state space, not just initial states</p>
+        <p>This gives us the data efficiency benefits of models while limiting error accumulation.</p>
+    </div>
+
+    <h3>5.2 Distilling a Planner into a Policy</h3>
+
+    <p>If we have a good planner but want fast test-time execution:</p>
+
+    <div class="algorithm">
+        <h4>Algorithm: Planner Distillation</h4>
+        <pre>
+1. Collect trajectories using MPC planner
+
+2. At each state s_t, record planner's action a_t*
+
+3. Train policy network π_φ to imitate:
+   φ* = argmin_φ Σ_t ||π_φ(s_t) - a_t*||²
+
+Result: Fast policy that mimics expensive planner
+        </pre>
+    </div>
+
+    <h3>5.3 Combining Models with Value Functions</h3>
+
+    <p>For long-horizon problems, plan for short horizon H, then use a value function for the tail:</p>
+
+    <div class="math-block">
+        <p><strong>Hybrid Planning Objective:</strong></p>
+        $$\max_{a_{t:t+H}} \underbrace{\sum_{t'=t}^{t+H-1} r(s_{t'}, a_{t'})}_{\text{Model-based (H steps)}} + \gamma^H \underbrace{V(s_{t+H})}_{\text{Learned value function}}$$
+    </div>
+
+    <p>This combines the accuracy of short-horizon model predictions with the long-horizon reasoning of value functions.</p>
+
+    <h2>6. Alternative Model Types</h2>
+
+    <p>So far we focused on forward dynamics \(p(s_{t+1} | s_t, a_t)\). Other models can also be useful:</p>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Model Type</th>
+            <th>Formula</th>
+            <th>Use Case</th>
+        </tr>
+        <tr>
+            <td>Forward Model</td>
+            <td>\(p(s_{t+1} | s_t, a_t)\)</td>
+            <td>Planning, data generation</td>
+        </tr>
+        <tr>
+            <td>Inverse Model</td>
+            <td>\(p(a_t | s_t, s_{t+1})\)</td>
+            <td>Inferring actions from state changes</td>
+        </tr>
+        <tr>
+            <td>Multi-step Inverse</td>
+            <td>\(p(a_t | s_t, s_{t+n})\)</td>
+            <td>High-level planning</td>
+        </tr>
+        <tr>
+            <td>Action-free Prediction</td>
+            <td>\(p(s_{t+1:t+n} | s_t)\)</td>
+            <td>Passive observation modeling</td>
+        </tr>
+        <tr>
+            <td>Video Interpolation</td>
+            <td>\(p(s_{t+1:t+n} | s_t, s_{t+n+1})\)</td>
+            <td>Filling in missing frames</td>
+        </tr>
+    </table>
+
+    <h2>7. When to Use Model-Based RL?</h2>
+
+    <div class="key-takeaway">
+        <h4>MBRL: Pros and Cons</h4>
+        <p><strong>Advantages:</strong></p>
+        <ul>
+            <li><strong>Data efficient:</strong> Far fewer environment interactions needed</li>
+            <li><strong>Self-supervised:</strong> Model training needs no reward labels</li>
+            <li><strong>Task agnostic:</strong> Same model can be used for different rewards</li>
+            <li><strong>Generalizable:</strong> Can adapt to new goals at test time</li>
+        </ul>
+        <p><strong>Disadvantages:</strong></p>
+        <ul>
+            <li><strong>Objective mismatch:</strong> Models optimize prediction, not task performance</li>
+            <li><strong>Sometimes harder:</strong> Learning good models can be harder than learning policies</li>
+            <li><strong>More complexity:</strong> Additional hyperparameters, compute, moving parts</li>
+            <li><strong>Test-time compute:</strong> Planning is expensive compared to policy forward pass</li>
+        </ul>
+    </div>
+
+    <div class="intuition">
+        <h4>Rule of Thumb</h4>
+        <p><strong>Use MBRL when:</strong></p>
+        <ul>
+            <li>The dynamics are relatively simple/predictable</li>
+            <li>Data collection is very expensive</li>
+            <li>You need to generalize to new tasks/goals</li>
+            <li>You have domain knowledge to incorporate</li>
+        </ul>
+        <p><strong>Use Model-Free when:</strong></p>
+        <ul>
+            <li>Dynamics are extremely complex (many interacting objects)</li>
+            <li>You have abundant cheap simulation</li>
+            <li>Single fixed task</li>
+            <li>Simplicity is paramount</li>
+        </ul>
+    </div>
+
+    <h2>8. Case Study: Dexterous Manipulation with PDDM</h2>
+
+    <p>The PDDM (Deep Dynamics Models for Learning Dexterous Manipulation) paper demonstrates MBRL for controlling a 24-DoF robotic hand.</p>
+
+    <h3>8.1 Problem Setup</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Component</th>
+            <th>Details</th>
+        </tr>
+        <tr>
+            <td>State Space</td>
+            <td>Hand joint positions + object position/orientation</td>
+        </tr>
+        <tr>
+            <td>Action Space</td>
+            <td>24 DoF (5-fingered ShadowHand)</td>
+        </tr>
+        <tr>
+            <td>Reward</td>
+            <td>Track target trajectory + penalty for dropping</td>
+        </tr>
+        <tr>
+            <td>Model</td>
+            <td>Ensemble of 3 NNs (2 hidden layers, 500 units each)</td>
+        </tr>
+        <tr>
+            <td>Planner</td>
+            <td>Modified CEM with temporal smoothing</td>
+        </tr>
+    </table>
+
+    <h3>8.2 Key Design Choices</h3>
+
+    <h4>Ensemble Models</h4>
+
+    <div class="intuition">
+        <h4>Why Ensembles Help</h4>
+        <p>Train multiple models with different random seeds. They'll have different errors in different regions. When planning:</p>
+        <ul>
+            <li>Average predictions across ensemble</li>
+            <li>If one model is overoptimistic, others counterbalance</li>
+            <li>Reduces exploitation of single model's errors</li>
+            <li>Provides uncertainty estimates (disagreement = high uncertainty)</li>
+        </ul>
+    </div>
+
+    <h4>Modified CEM</h4>
+
+    <ul>
+        <li><strong>Softer weighting:</strong> Instead of hard elite selection, use reward-weighted mean</li>
+        <li><strong>Temporal smoothing:</strong> Encourage smooth action sequences (filter out jittery plans)</li>
+    </ul>
+
+    <h3>8.3 Results</h3>
+
+    <div class="example">
+        <h4>Performance Comparison</h4>
+        <p><strong>Baoding Ball Rotation (complex task):</strong></p>
+        <ul>
+            <li>PDDM: Solves the task</li>
+            <li>SAC, NPG (model-free): Unable to solve</li>
+            <li>Other MBRL methods: Also fail</li>
+        </ul>
+        <p><strong>Handwriting task:</strong></p>
+        <ul>
+            <li>PDDM: ~100K timesteps to solve</li>
+            <li>SAC, NPG: ~500K timesteps (5x less efficient)</li>
+        </ul>
+        <p><strong>Real robot:</strong></p>
+        <ul>
+            <li>Learns 90° ball rotation in ~4 hours with ~100% success</li>
+            <li>180° rotation: Lower success but still impressive</li>
+        </ul>
+    </div>
+
+    <h3>8.4 Ablation Study Insights</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Ablation</th>
+            <th>Finding</th>
+        </tr>
+        <tr>
+            <td>Model Size</td>
+            <td>Need sufficiently large model (500 units helps)</td>
+        </tr>
+        <tr>
+            <td>Ensemble Size</td>
+            <td>Need at least 3 members for robust performance</td>
+        </tr>
+        <tr>
+            <td>Planning Horizon</td>
+            <td>Trade-offs: too short limits optimization, too long compounds errors</td>
+        </tr>
+        <tr>
+            <td>CEM Modifications</td>
+            <td>Crucial for good performance (vanilla CEM fails)</td>
+        </tr>
+    </table>
+
+    <h2>9. Summary: MBRL Decision Flow</h2>
+
+    <div class="math-block">
+        <pre>
+┌─────────────────────────────────────────────────────────────┐
+│                     Model-Based RL                          │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  ┌─────────────────┐    ┌─────────────────────────────────┐ │
+│  │ Learn Dynamics  │───▶│  How to use the model?          │ │
+│  │ f_φ(s,a) → s'   │    └─────────────────────────────────┘ │
+│  └─────────────────┘                │                       │
+│                                     │                       │
+│                    ┌────────────────┴────────────────┐      │
+│                    ▼                                 ▼      │
+│           ┌───────────────┐                 ┌─────────────┐ │
+│           │   PLANNING    │                 │   DATA      │ │
+│           │               │                 │ GENERATION  │ │
+│           │ • Gradient    │                 │             │ │
+│           │ • CEM/Random  │                 │ • MBPO      │ │
+│           │ • MPC         │                 │ • Dyna      │ │
+│           └───────────────┘                 └─────────────┘ │
+│                    │                                 │      │
+│                    ▼                                 ▼      │
+│           Actions at test time            Train model-free  │
+│           (compute intensive)              policy faster    │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+        </pre>
+    </div>
+
+    <hr>
+
+    <h2>Homework Problems</h2>
+
+    <div class="homework">
+        <h4>Problem 1: Gradient-Based Planning</h4>
+        <p>Consider planning with a learned dynamics model \(f_\phi(s, a) = s'\) over horizon H=3. The reward at each step is \(r(s) = -\|s - s_{\text{goal}}\|^2\).</p>
+        <p>(a) Write out the full optimization objective for the action sequence \(a_0, a_1, a_2\).</p>
+        <p>(b) Derive \(\frac{\partial r_2}{\partial a_0}\) using the chain rule, where \(r_2 = r(s_2)\).</p>
+        <p>(c) What are the computational challenges of extending this to H=100?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) The objective is:</p>
+            $$J(a_0, a_1, a_2) = r(s_0) + r(s_1) + r(s_2)$$
+            where:
+            $$s_1 = f_\phi(s_0, a_0), \quad s_2 = f_\phi(s_1, a_1), \quad s_3 = f_\phi(s_2, a_2)$$
+
+            <p>(b) Using chain rule:</p>
+            $$\frac{\partial r_2}{\partial a_0} = \frac{\partial r}{\partial s_2} \cdot \frac{\partial s_2}{\partial s_1} \cdot \frac{\partial s_1}{\partial a_0}$$
+            $$= -2(s_2 - s_{\text{goal}})^T \cdot \frac{\partial f_\phi}{\partial s}(s_1, a_1) \cdot \frac{\partial f_\phi}{\partial a}(s_0, a_0)$$
+
+            <p>(c) Challenges for H=100:</p>
+            <ul>
+                <li><strong>Vanishing/exploding gradients:</strong> Products of many Jacobians can vanish or explode</li>
+                <li><strong>Memory:</strong> Need to store all intermediate states for backprop</li>
+                <li><strong>Computation:</strong> O(H) sequential operations, hard to parallelize</li>
+                <li><strong>Model errors:</strong> Small errors compound over 100 steps</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="homework">
+        <h4>Problem 2: CEM Analysis</h4>
+        <p>You're using CEM for planning with N=100 samples, M=10 elites, and action dimension |A|=5 over horizon H=10.</p>
+        <p>(a) What is the dimensionality of the optimization space?</p>
+        <p>(b) After 5 iterations, the variance has collapsed to nearly zero. What went wrong and how would you fix it?</p>
+        <p>(c) Compare the computational cost per iteration of CEM vs gradient descent.</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) Dimensionality = H × |A| = 10 × 5 = <strong>50 dimensions</strong></p>
+
+            <p>(b) <strong>Variance collapse</strong> means CEM converged prematurely, possibly to a local optimum. Fixes:</p>
+            <ul>
+                <li>Add minimum variance threshold: \(\sigma^2 \geq \sigma_{\min}^2\)</li>
+                <li>Use momentum: \(\sigma_{\text{new}}^2 = \alpha \sigma_{\text{old}}^2 + (1-\alpha) \sigma_{\text{elite}}^2\)</li>
+                <li>Increase elite fraction temporarily</li>
+                <li>Add exploration noise</li>
+            </ul>
+
+            <p>(c) <strong>Computational cost comparison:</strong></p>
+            <ul>
+                <li><strong>CEM:</strong> Per iteration requires N=100 forward model rollouts of H=10 steps each = 1000 model evaluations. These are parallelizable.</li>
+                <li><strong>Gradient descent:</strong> Per iteration requires 1 forward pass (10 evaluations) + 1 backward pass (10 gradient computations). Sequential, not parallelizable.</li>
+            </ul>
+            <p>CEM does more work per iteration but it's parallelizable. Gradient descent does less work but is sequential.</p>
+        </div>
+    </div>
+
+    <div class="homework">
+        <h4>Problem 3: Distribution Shift in MBRL</h4>
+        <p>You train a dynamics model on data from a random policy. When you plan using this model, the planner finds actions that achieve 10x the reward of any trajectory in the training data.</p>
+        <p>(a) Is this good or bad? Explain.</p>
+        <p>(b) Propose two methods to detect when the planner is exploiting model errors.</p>
+        <p>(c) Design an algorithm that avoids this failure mode.</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) This is almost certainly <strong>bad</strong>! It's highly unlikely that random data happened to miss a trajectory that's 10x better. More likely, the planner found states where the model is inaccurate and makes overly optimistic predictions. When executed in the real environment, the "10x reward" trajectory will likely perform poorly.</p>
+
+            <p>(b) Detection methods:</p>
+            <ul>
+                <li><strong>Ensemble disagreement:</strong> If multiple models give very different predictions for the planned trajectory, we're likely out of distribution</li>
+                <li><strong>Density estimation:</strong> Train a density model on training states; flag planned trajectories that visit low-density regions</li>
+                <li><strong>Compare planned vs actual:</strong> After executing, compare predicted states to actual states; large discrepancy indicates exploitation</li>
+            </ul>
+
+            <p>(c) <strong>Conservative MBRL algorithm:</strong></p>
+            <pre>
+1. Train ensemble of K dynamics models
+2. When planning, use pessimistic reward:
+   r_pessimistic(s, a) = r(s, a) - λ · σ_ensemble(s, a)
+   where σ_ensemble is the ensemble standard deviation
+3. Execute planned actions in real environment
+4. Add real transitions to dataset
+5. Retrain models
+6. Repeat
+            </pre>
+            <p>The penalty term discourages the planner from choosing trajectories where the model is uncertain.</p>
+        </div>
+    </div>
+
+    <div class="homework">
+        <h4>Problem 4: MBPO Rollout Length</h4>
+        <p>In MBPO, we generate synthetic data using k-step rollouts from real states. The model has 2% error per step (on average, \(\|s_{\text{predicted}} - s_{\text{true}}\| / \|s\| \approx 0.02\)).</p>
+        <p>(a) Estimate the compounding error after k=1, 5, and 20 steps, assuming errors multiply.</p>
+        <p>(b) Why might short rollouts from many states be better than long rollouts from few states?</p>
+        <p>(c) How would you choose k in practice?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) If errors compound multiplicatively:</p>
+            <ul>
+                <li>k=1: 2% error</li>
+                <li>k=5: \((1.02)^5 - 1 \approx 10.4\%\) error</li>
+                <li>k=20: \((1.02)^{20} - 1 \approx 48.6\%\) error</li>
+            </ul>
+            <p>(In practice, error compounding can be sublinear or superlinear depending on the dynamics.)</p>
+
+            <p>(b) <strong>Short rollouts from many states are better because:</strong></p>
+            <ul>
+                <li>Each transition has low error (model is accurate for 1-5 steps)</li>
+                <li>Coverage: starting from all states in D_env gives good state space coverage</li>
+                <li>Long rollouts from initial states only give coverage near those initial states</li>
+                <li>Short rollouts can explore the policy's actual distribution more faithfully</li>
+            </ul>
+
+            <p>(c) <strong>Choosing k in practice:</strong></p>
+            <ul>
+                <li>Start with k=1 and increase as model improves</li>
+                <li>Monitor model error on held-out data; set k such that compounded error < threshold</li>
+                <li>Use model uncertainty: extend rollouts only while ensemble agrees</li>
+                <li>Cross-validate: try different k values and measure policy performance</li>
+            </ul>
+        </div>
+    </div>
+
+    <hr>
+
+    <h2>Key Exam Takeaways</h2>
+
+    <div class="key-takeaway">
+        <h4>Core Concepts to Remember</h4>
+        <ol>
+            <li><strong>MBRL learns a dynamics model</strong> \(f_\phi(s,a) \rightarrow s'\) to simulate the environment</li>
+            <li><strong>Planning</strong> optimizes action sequences by simulating their outcomes in the learned model</li>
+            <li><strong>Gradient-based planning</strong> backprops through the model; <strong>CEM</strong> samples and refines</li>
+            <li><strong>MPC (Model-Predictive Control)</strong> replans at every step to correct for model errors</li>
+            <li><strong>Distribution mismatch</strong> is the key failure mode: model only accurate where data was collected</li>
+            <li><strong>Ensemble models</strong> reduce exploitation of individual model errors</li>
+            <li><strong>MBPO</strong> uses short rollouts from all states for data augmentation</li>
+            <li><strong>Trade-offs:</strong> MBRL is more data-efficient but adds complexity and test-time compute</li>
+        </ol>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Critical Formulas</h4>
+        <p><strong>Dynamics Model Training:</strong></p>
+        $$\phi^* = \arg\min_\phi \sum_i \|f_\phi(s_i, a_i) - s'_i\|^2$$
+
+        <p><strong>Planning Objective:</strong></p>
+        $$\hat{a}^*_{t:t+H} = \arg\max_{a_{t:t+H-1}} \sum_{t'=t}^{t+H-1} r(s_{t'}, a_{t'})$$
+
+        <p><strong>Hybrid Planning with Value Function:</strong></p>
+        $$\max_{a_{t:t+H}} \sum_{t'=t}^{t+H-1} r(s_{t'}, a_{t'}) + \gamma^H V(s_{t+H})$$
+    </div>
+
+    <hr>
+
+    <h2>Interview Questions</h2>
+
+    <div class="interview">
+        <h4>Q1: Explain the difference between model-based and model-free RL. When would you choose each?</h4>
+        <p><strong>Strong Answer:</strong> Model-based RL learns a dynamics model of the environment and uses it for planning or data generation. Model-free RL learns policies or value functions directly from experience without explicitly modeling dynamics.</p>
+        <p><strong>Choose MBRL when:</strong> Data is expensive (robotics), you need to generalize to new tasks, dynamics are relatively simple, or you have domain knowledge to incorporate.</p>
+        <p><strong>Choose model-free when:</strong> You have abundant simulation, dynamics are very complex, you need simplicity, or test-time compute is constrained.</p>
+    </div>
+
+    <div class="interview">
+        <h4>Q2: What is the "compounding error" problem in MBRL and how do you address it?</h4>
+        <p><strong>Strong Answer:</strong> When planning or generating rollouts, small per-step model errors accumulate. A 1% error per step becomes ~50% after 50 steps, leading to unrealistic predicted trajectories.</p>
+        <p><strong>Solutions:</strong></p>
+        <ul>
+            <li>Use short rollouts (k=1-5 steps)</li>
+            <li>MPC replanning to correct errors</li>
+            <li>Ensemble models to reduce bias</li>
+            <li>Pessimistic planning (penalize high-uncertainty regions)</li>
+            <li>Combine with value functions for long-horizon credit</li>
+        </ul>
+    </div>
+
+    <div class="interview">
+        <h4>Q3: Compare CEM and gradient-based optimization for planning. What are the trade-offs?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>Gradient-Based:</strong></p>
+        <ul>
+            <li>+ Scales to high dimensions</li>
+            <li>+ Precise local optimization</li>
+            <li>- Requires differentiable model</li>
+            <li>- Sequential (slow)</li>
+            <li>- Can get stuck in local optima</li>
+        </ul>
+        <p><strong>CEM:</strong></p>
+        <ul>
+            <li>+ Works with any model (non-differentiable ok)</li>
+            <li>+ Embarrassingly parallelizable</li>
+            <li>+ More global exploration</li>
+            <li>- Scales poorly to high dimensions</li>
+            <li>- Requires many samples</li>
+        </ul>
+        <p>For planning with H×|A| ~ 50-200 dimensions, CEM often works well. For neural network training (millions of parameters), gradient descent is essential.</p>
+    </div>
+
+    <div class="interview">
+        <h4>Q4: What is MPC and why is it used in robotics?</h4>
+        <p><strong>Strong Answer:</strong> Model-Predictive Control plans an action sequence using a dynamics model, executes only the first action, observes the real next state, then replans. This closed-loop approach:</p>
+        <ul>
+            <li><strong>Corrects for model errors:</strong> Replanning uses actual state, not predicted</li>
+            <li><strong>Handles disturbances:</strong> Reacts to unexpected perturbations</li>
+            <li><strong>Adapts to changes:</strong> Works in non-stationary environments</li>
+        </ul>
+        <p>In robotics, MPC is popular because models are never perfect and real-world environments are noisy. The continuous replanning makes robots robust to these issues.</p>
+    </div>
+
+    <div class="interview">
+        <h4>Q5: How does MBPO combine model-based and model-free RL?</h4>
+        <p><strong>Strong Answer:</strong> MBPO uses a learned dynamics model to generate synthetic transitions, then trains a model-free policy (like SAC) on this augmented data.</p>
+        <p><strong>Key design choice:</strong> Generate short rollouts (k=1-5 steps) starting from states in the real data buffer. This:</p>
+        <ul>
+            <li>Limits compounding model error (short rollouts)</li>
+            <li>Maintains good state coverage (start from all real states)</li>
+            <li>Provides massive data augmentation (cheap synthetic data)</li>
+        </ul>
+        <p>Result: Much more data-efficient than pure model-free, more stable than pure model-based planning.</p>
+    </div>
+
+    <div class="interview">
+        <h4>Q6: Why are ensemble models used in MBRL?</h4>
+        <p><strong>Strong Answer:</strong> Ensembles of dynamics models (e.g., 3-5 neural networks trained with different seeds) provide:</p>
+        <ol>
+            <li><strong>Error reduction:</strong> Average predictions are more accurate than any single model</li>
+            <li><strong>Uncertainty quantification:</strong> Disagreement between models indicates regions where predictions are unreliable</li>
+            <li><strong>Robustness to exploitation:</strong> If one model has an error that makes some actions look good, other models likely won't have the same error</li>
+        </ol>
+        <p>In planning, you can use the ensemble mean for expected outcomes, or pessimistically use the worst-case prediction to avoid risky regions.</p>
+    </div>
+
+    <div class="nav-links">
+        <a href="lecture_10_rl_reasoning.html">&larr; Previous: RL for Reasoning</a>
+        <a href="lecture_12_multi_task_rl.html">Next: Multi-Task & Goal-Conditioned RL &rarr;</a>
+    </div>
+
+</body>
+</html>

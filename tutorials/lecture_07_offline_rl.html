@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 7: Offline Reinforcement Learning - CS224R Tutorial</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mhtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+            color: #333;
+        }
+        h1, h2, h3, h4 {
+            color: #2c3e50;
+        }
+        h1 {
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+        }
+        h2 {
+            border-bottom: 2px solid #bdc3c7;
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 4px solid #f1c40f;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 4px solid #27ae60;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .algorithm {
+            background-color: #f4ecf7;
+            border-left: 4px solid #9b59b6;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .example {
+            background-color: #fbeee6;
+            border-left: 4px solid #e67e22;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        code {
+            background-color: #ecf0f1;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Consolas', 'Courier New', monospace;
+        }
+        pre {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #bdc3c7;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .comparison-table {
+            margin: 20px 0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            padding: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-links">
+        <a href="lecture_06_q_learning.html">&larr; Previous: Q-Learning</a>
+        <a href="lecture_08_reward_learning.html">Next: Reward Learning &rarr;</a>
+    </div>
+
+    <h1>Lecture 7: Offline Reinforcement Learning</h1>
+    <p><strong>CS224R: Deep Reinforcement Learning - Stanford University, Spring 2025</strong></p>
+
+    <h2>Table of Contents</h2>
+    <ol>
+        <li><a href="#introduction">Introduction: Why Offline RL?</a></li>
+        <li><a href="#problem">The Offline RL Problem</a></li>
+        <li><a href="#challenges">Key Challenges: Distribution Shift and Overestimation</a></li>
+        <li><a href="#vs-imitation">Offline RL vs Imitation Learning</a></li>
+        <li><a href="#filtered-bc">Filtered Behavior Cloning</a></li>
+        <li><a href="#awr">Advantage-Weighted Regression (AWR)</a></li>
+        <li><a href="#awac">Advantage-Weighted Actor-Critic (AWAC)</a></li>
+        <li><a href="#iql">Implicit Q-Learning (IQL)</a></li>
+        <li><a href="#conservative">Conservative Q-Learning (CQL)</a></li>
+        <li><a href="#guidelines">Practical Guidelines</a></li>
+        <li><a href="#homework">Homework Problems</a></li>
+        <li><a href="#takeaways">Key Takeaways</a></li>
+        <li><a href="#interview">Interview Questions</a></li>
+    </ol>
+
+    <h2 id="introduction">1. Introduction: Why Offline RL?</h2>
+
+    <h3>1.1 Online vs Offline RL</h3>
+
+    <div class="definition">
+        <strong>Online RL:</strong> Iteratively collect data from the current policy, update policy, repeat.
+
+        <strong>Offline RL (Batch RL):</strong> Given a <em>fixed, static dataset</em>, train a policy without any additional environment interaction.
+    </div>
+
+    <p><strong>When is Offline RL Useful?</strong></p>
+    <ul>
+        <li><strong>Leverage existing data:</strong> Use datasets collected by humans, existing systems, or previous experiments</li>
+        <li><strong>Safety concerns:</strong> Online data collection may be risky (autonomous driving, medical treatment)</li>
+        <li><strong>Expensive interactions:</strong> Real robot experiments are time-consuming and costly</li>
+        <li><strong>Data reuse:</strong> Don't want to recollect data every time you change your algorithm</li>
+    </ul>
+
+    <div class="example">
+        <strong>Real-World Applications:</strong>
+        <ul>
+            <li><strong>Autonomous Driving:</strong> Train from millions of miles of human driving data</li>
+            <li><strong>Healthcare:</strong> Learn treatment policies from historical patient records</li>
+            <li><strong>Robotics:</strong> Use demonstration data from teleoperation</li>
+            <li><strong>Recommendation Systems:</strong> Learn from logged user interactions</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Key Learning Goals:</strong>
+        <ul>
+            <li>Understand why naive off-policy methods fail in the offline setting</li>
+            <li>Learn implicit policy constraint methods (AWR, AWAC, IQL)</li>
+            <li>Understand conservative methods (CQL)</li>
+            <li>Know how offline RL can outperform imitation learning through trajectory stitching</li>
+        </ul>
+    </div>
+
+    <h2 id="problem">2. The Offline RL Problem</h2>
+
+    <h3>2.1 Formal Setup</h3>
+
+    <div class="definition">
+        <strong>Offline RL Setup:</strong>
+        <p>Given a static dataset \(\mathcal{D}\) collected by some unknown <strong>behavior policy</strong> \(\pi_\beta\):</p>
+        \[\mathcal{D} = \{(s, a, r, s')_i\}_{i=1}^N\]
+        <p>where:</p>
+        <ul>
+            <li>\(s \sim p^{\pi_\beta}(\cdot)\) - states from behavior policy's distribution</li>
+            <li>\(a \sim \pi_\beta(\cdot|s)\) - actions from behavior policy</li>
+            <li>\(s' \sim p(\cdot|s, a)\) - next states from environment dynamics</li>
+            <li>\(r = r(s, a)\) - rewards</li>
+        </ul>
+
+        <p><strong>Objective:</strong> Learn a policy \(\pi_\theta\) that maximizes expected return:</p>
+        \[\max_\theta \mathbb{E}_{p^{\pi_\theta}(\tau)}\left[\sum_t r(s_t, a_t)\right]\]
+    </div>
+
+    <div class="warning">
+        <strong>Critical Issue: Distribution Shift</strong>
+        <p>The objective is an expectation under the <em>learned policy</em> \(\pi_\theta\), but our data comes from a <em>different policy</em> \(\pi_\beta\). We cannot sample from \(\pi_\theta\) because we can't interact with the environment!</p>
+    </div>
+
+    <h3>2.2 What is the Behavior Policy?</h3>
+
+    <p>The behavior policy \(\pi_\beta\) may be:</p>
+    <ul>
+        <li>A <strong>mixture</strong> of multiple policies (different human drivers)</li>
+        <li>Data from <strong>hand-designed controllers</strong></li>
+        <li>Data from <strong>previous RL runs</strong></li>
+        <li><strong>Unknown</strong> - we only have the data, not the policy itself</li>
+    </ul>
+
+    <div class="intuition">
+        <strong>Mixture Interpretation:</strong> If data comes from multiple sources, we can view \(\pi_\beta\) as a mixture:
+        \[\pi_\beta(a|s) = \sum_i w_i \pi_i(a|s)\]
+        This doesn't lose generality - we can always represent any dataset as coming from some (possibly complex) behavior policy.
+    </div>
+
+    <h2 id="challenges">3. Key Challenges: Distribution Shift and Overestimation</h2>
+
+    <h3>3.1 Why Can't We Just Use Off-Policy Methods?</h3>
+
+    <p>Recall the off-policy Q-function update (e.g., SAC):</p>
+    \[\min_\phi \mathbb{E}_{(s,a,s') \sim \mathcal{D}}\left[\left(Q_\phi(s, a) - (r + \gamma \mathbb{E}_{a' \sim \pi_\theta}[Q_\phi(s', a')])\right)^2\right]\]
+
+    <div class="warning">
+        <strong>The Problem with Static Datasets:</strong>
+        <p>When evaluating \(Q_\phi(s', a')\) for \(a' \sim \pi_\theta\), the action \(a'\) may not be in the dataset!</p>
+
+        <ul>
+            <li>Q-function is randomly initialized for out-of-distribution (OOD) actions</li>
+            <li>Some OOD actions will have arbitrarily high Q-values due to random initialization</li>
+            <li>Policy update will seek out these overestimated actions</li>
+            <li>Q-values become increasingly overestimated in a vicious cycle</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>Illustration - Car Driving Example:</strong>
+        <p>Suppose your dataset has three actions: \(a_1\) (go straight), \(a_2\) (turn left), \(a_3\) (turn right). But there are other actions like \(a_4\) (U-turn), \(a_5\) (reverse) that are never in the data.</p>
+
+        <p>For a randomly initialized Q-function at some state:</p>
+        <ul>
+            <li>\(Q(s, a_1) = 5\), \(Q(s, a_2) = 3\), \(Q(s, a_3) = 4\) (in-distribution)</li>
+            <li>\(Q(s, a_4) = 12\), \(Q(s, a_5) = -2\) (out-of-distribution, random)</li>
+        </ul>
+
+        <p>The policy will exploit \(a_4\) even though its Q-value is meaningless!</p>
+    </div>
+
+    <h3>3.2 Another Perspective: Policy Divergence</h3>
+
+    <p>The overestimation problem occurs when the learned policy \(\pi_\theta\) deviates too much from the behavior policy \(\pi_\beta\). If we stay close to \(\pi_\beta\), the Q-function estimates remain reliable because we're querying actions that are in the data support.</p>
+
+    <h2 id="vs-imitation">4. Offline RL vs Imitation Learning</h2>
+
+    <h3>4.1 Why Not Just Do Imitation Learning?</h3>
+
+    <p>Imitation learning (behavioral cloning) avoids the OOD problem by only supervising on actions in the data:</p>
+    \[\max_\theta \mathbb{E}_{(s, a) \sim \mathcal{D}}[\log \pi_\theta(a|s)]\]
+
+    <div class="warning">
+        <strong>Limitation of Imitation Learning:</strong>
+        <ul>
+            <li>Cannot outperform the behavior policy</li>
+            <li>Learns the average behavior, not the best behavior</li>
+            <li>Cannot do <strong>trajectory stitching</strong></li>
+        </ul>
+    </div>
+
+    <h3>4.2 Trajectory Stitching</h3>
+
+    <div class="definition">
+        <strong>Trajectory Stitching:</strong> Combining good segments from different trajectories to create a better overall behavior.
+    </div>
+
+    <div class="example">
+        <strong>Stitching Example:</strong>
+        <p>Consider two trajectories in the dataset:</p>
+        <ul>
+            <li>Trajectory 1: \(s_1 \rightarrow s_2 \rightarrow s_3 \rightarrow s_4\) (bad ending, reward = -1)</li>
+            <li>Trajectory 2: \(s_7 \rightarrow s_8 \rightarrow s_9 \rightarrow s_g\) (good ending, reward = +1)</li>
+        </ul>
+
+        <p>If \(s_3\) and \(s_7\) are similar states, a good offline RL algorithm can learn to:</p>
+        <ul>
+            <li>Take the path \(s_1 \rightarrow s_2 \rightarrow s_3\) from trajectory 1</li>
+            <li>Switch to the path \(s_7 \rightarrow s_8 \rightarrow s_9 \rightarrow s_g\) from trajectory 2</li>
+        </ul>
+
+        <p>Imitation learning cannot do this - it would average the two behaviors at \(s_3\), not choose the better one.</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Key Insight:</strong> Offline RL can leverage reward information to learn which behaviors are good, enabling improvement over the behavior policy through stitching, without needing to try new actions in the environment.
+    </div>
+
+    <h2 id="filtered-bc">5. Filtered Behavior Cloning</h2>
+
+    <h3>5.1 A Simple Baseline</h3>
+
+    <p>The simplest way to use reward information: only imitate the good trajectories!</p>
+
+    <div class="algorithm">
+        <strong>Algorithm: Filtered Behavior Cloning</strong>
+        <ol>
+            <li>Compute return for each trajectory: \(R(\tau) = \sum_{(s_t, a_t) \in \tau} r(s_t, a_t)\)</li>
+            <li>Filter dataset to top \(k\%\) of trajectories: \(\tilde{\mathcal{D}} = \{\tau \,|\, R(\tau) > \eta\}\)</li>
+            <li>Imitate filtered dataset: \(\max_\theta \sum_{(s, a) \in \tilde{\mathcal{D}}} \log \pi_\theta(a|s)\)</li>
+        </ol>
+    </div>
+
+    <p><strong>Pros:</strong></p>
+    <ul>
+        <li>Simple to implement</li>
+        <li>Uses reward information</li>
+        <li>No OOD issues (only trains on data actions)</li>
+    </ul>
+
+    <p><strong>Cons:</strong></p>
+    <ul>
+        <li>Discards potentially useful data</li>
+        <li>Cannot do trajectory stitching (throws out entire bad trajectories)</li>
+        <li>Still cannot outperform the best trajectory in the dataset</li>
+    </ul>
+
+    <div class="key-takeaway">
+        <strong>Baseline Recommendation:</strong> Always try filtered BC first when working with offline RL. It's a strong baseline that any more sophisticated method should beat.
+    </div>
+
+    <h2 id="awr">6. Advantage-Weighted Regression (AWR)</h2>
+
+    <h3>6.1 Core Idea: Weight by Advantage</h3>
+
+    <p>Instead of filtering entire trajectories, weight each transition by how good the action was:</p>
+
+    <div class="definition">
+        <strong>Advantage-Weighted Regression Objective:</strong>
+        \[\theta \leftarrow \arg\max_\theta \mathbb{E}_{(s, a) \sim \mathcal{D}}\left[\log \pi_\theta(a|s) \cdot \exp\left(\frac{1}{\alpha}A(s, a)\right)\right]\]
+
+        <p>where \(A(s, a)\) is the advantage function and \(\alpha\) is a temperature hyperparameter.</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong>
+        <ul>
+            <li>Actions with positive advantage (better than average) get higher weight</li>
+            <li>Actions with negative advantage (worse than average) get lower weight</li>
+            <li>We're still only training on actions in the data (no OOD queries)</li>
+        </ul>
+    </div>
+
+    <h3>6.2 Connection to KL-Constrained Optimization</h3>
+
+    <p>AWR can be derived as an approximation to the KL-constrained policy optimization problem:</p>
+    \[\pi_{\text{new}} = \arg\max_\pi \mathbb{E}_{a \sim \pi(\cdot|s)}[Q(s, a)] \quad \text{s.t.} \quad D_{\text{KL}}(\pi \| \pi_\beta) < \epsilon\]
+
+    <p>The temperature \(\alpha\) controls how much we deviate from \(\pi_\beta\).</p>
+
+    <h3>6.3 Estimating Advantages with Monte Carlo</h3>
+
+    <p>The key question: how do we estimate \(A(s, a)\)?</p>
+
+    <p><strong>Step 1:</strong> Fit value function with Monte Carlo returns:</p>
+    \[\min_\phi \sum_{s_t \in \mathcal{D}} \left\|\hat{V}^\pi_\phi(s_t) - \sum_{t'=t}^T r(s_{t'}, a_{t'})\right\|^2\]
+
+    <p><strong>Step 2:</strong> Estimate advantage:</p>
+    \[\hat{A}(s_t, a_t) = \sum_{t'=t}^T r(s_{t'}, a_{t'}) - \hat{V}^\pi_\phi(s_t)\]
+
+    <div class="warning">
+        <strong>Special Case - Deterministic Behavior Policy:</strong>
+        <p>If \(\pi_\beta\) is deterministic, every state always leads to the same trajectory. Then:</p>
+        <ul>
+            <li>Sum of rewards = \(\hat{V}(s)\) for all trajectories through \(s\)</li>
+            <li>All advantages = 0</li>
+            <li>AWR reduces to vanilla imitation learning!</li>
+        </ul>
+        <p>This is actually correct behavior - if the policy is deterministic, we can't identify better actions.</p>
+    </div>
+
+    <h3>6.4 Full AWR Algorithm</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Advantage-Weighted Regression (AWR)</strong>
+        <ol>
+            <li><strong>Fit Value Function:</strong>
+                \[\min_\phi \sum_{s_t \in \mathcal{D}} \left\|\hat{V}_\phi(s_t) - \sum_{t'=t}^T r(s_{t'}, a_{t'})\right\|^2\]
+            </li>
+            <li><strong>Compute Advantages:</strong>
+                \[\hat{A}(s_t, a_t) = \sum_{t'=t}^T r(s_{t'}, a_{t'}) - \hat{V}_\phi(s_t)\]
+            </li>
+            <li><strong>Train Policy:</strong>
+                \[\max_\theta \mathbb{E}_{(s_t, a_t) \sim \mathcal{D}}\left[\log \pi_\theta(a_t|s_t) \exp\left(\frac{1}{\alpha}\hat{A}(s_t, a_t)\right)\right]\]
+            </li>
+        </ol>
+    </div>
+
+    <p><strong>Pros:</strong> Simple, no OOD queries, enables trajectory stitching</p>
+    <p><strong>Cons:</strong> Monte Carlo estimates can be noisy; advantages are for \(\pi_\beta\), not \(\pi_\theta\)</p>
+
+    <h2 id="awac">7. Advantage-Weighted Actor-Critic (AWAC)</h2>
+
+    <h3>7.1 Using TD Updates Instead of Monte Carlo</h3>
+
+    <p>Can we use bootstrapped (TD) updates for lower variance, without querying OOD actions?</p>
+
+    <div class="definition">
+        <strong>AWAC Q-Function Update:</strong>
+        \[\min_\psi \mathbb{E}_{(s, a, s', a') \sim \mathcal{D}}\left[\left(\hat{Q}^\pi_\psi(s, a) - (r + \gamma \hat{Q}^\pi_\psi(s', a'))\right)^2\right]\]
+
+        <p><strong>Key Difference:</strong> Sample \(a' \sim \mathcal{D}\), NOT \(a' \sim \pi_\theta\)!</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Why This Works:</strong>
+        <ul>
+            <li>Both \(a\) and \(a'\) come from the dataset</li>
+            <li>No OOD action queries</li>
+            <li>We're learning \(Q^{\pi_\beta}\) (not \(Q^{\pi_\theta}\), but still useful)</li>
+        </ul>
+    </div>
+
+    <h3>7.2 AWAC Algorithm</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Advantage-Weighted Actor-Critic (AWAC)</strong>
+        <ol>
+            <li><strong>Update Q-function</strong> using TD with in-data actions:
+                \[\min_\psi \mathbb{E}_{(s, a, s', a') \sim \mathcal{D}}\left[\left(Q_\psi(s, a) - (r + \gamma Q_\psi(s', a'))\right)^2\right]\]
+            </li>
+            <li><strong>Update Policy</strong> with advantage weights:
+                \[\max_\theta \mathbb{E}_{(s, a) \sim \mathcal{D}}\left[\log \pi_\theta(a|s) \exp\left(\frac{1}{\alpha}(Q_\psi(s, a) - V(s))\right)\right]\]
+            </li>
+        </ol>
+    </div>
+
+    <h2 id="iql">8. Implicit Q-Learning (IQL)</h2>
+
+    <h3>8.1 Motivation: Learning Q for a Better Policy</h3>
+
+    <p>AWR and AWAC learn advantages for \(\pi_\beta\). Can we estimate advantages for a policy <em>better</em> than \(\pi_\beta\)?</p>
+
+    <div class="intuition">
+        <strong>Key Insight:</strong> Instead of fitting the <em>mean</em> of returns (which gives \(V^{\pi_\beta}\)), fit a <em>higher percentile</em> to estimate the value of a better policy!
+    </div>
+
+    <h3>8.2 Expectile Regression</h3>
+
+    <p>Standard regression with MSE loss gives the mean. To get other percentiles, use an asymmetric loss:</p>
+
+    <div class="definition">
+        <strong>Expectile Loss:</strong>
+        \[\ell_\lambda^2(x) = \begin{cases} (1 - \lambda) x^2 & \text{if } x < 0 \\ \lambda x^2 & \text{if } x \geq 0 \end{cases}\]
+
+        <p>where:</p>
+        <ul>
+            <li>\(\lambda = 0.5\): Standard MSE (gives mean)</li>
+            <li>\(\lambda > 0.5\): Penalizes underestimation more → higher percentile</li>
+            <li>\(\lambda < 0.5\): Penalizes overestimation more → lower percentile</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>Example:</strong> If outcomes are [1, 2, 10] with probabilities [0.4, 0.4, 0.2]:
+        <ul>
+            <li>Mean = 3.4</li>
+            <li>With \(\lambda = 0.7\): Expectile ≈ 5 (higher than mean)</li>
+            <li>With \(\lambda = 0.9\): Expectile ≈ 8 (much higher)</li>
+        </ul>
+    </div>
+
+    <h3>8.3 IQL Algorithm</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Implicit Q-Learning (IQL)</strong>
+        <ol>
+            <li><strong>Fit Value Function</strong> with expectile loss:
+                \[\hat{V}(s) \leftarrow \arg\min_V \mathbb{E}_{(s, a) \sim \mathcal{D}}\left[\ell_\lambda^2(V(s) - \hat{Q}(s, a))\right]\]
+                <p>(Use \(\lambda < 0.5\) to get value for better-than-average policy)</p>
+            </li>
+            <li><strong>Update Q-Function</strong> with MSE loss:
+                \[\hat{Q}(s, a) \leftarrow \arg\min_Q \mathbb{E}_{(s, a, s') \sim \mathcal{D}}\left[\left(Q(s, a) - (r + \gamma \hat{V}(s'))\right)^2\right]\]
+            </li>
+            <li><strong>Extract Policy</strong> with AWR:
+                \[\hat{\pi} \leftarrow \arg\max_\pi \mathbb{E}_{(s, a) \sim \mathcal{D}}\left[\log \pi(a|s) \exp\left(\frac{1}{\alpha}(\hat{Q}(s, a) - \hat{V}(s))\right)\right]\]
+            </li>
+        </ol>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Why IQL Works:</strong>
+        <ul>
+            <li><strong>No OOD queries:</strong> V and Q are only evaluated on in-data (s, a) pairs</li>
+            <li><strong>Policy improvement is implicit:</strong> Expectile regression learns V for a better policy without explicitly computing that policy</li>
+            <li><strong>Decoupled training:</strong> Critic (V, Q) trained first, then actor - computationally efficient</li>
+        </ul>
+    </div>
+
+    <h2 id="conservative">9. Conservative Q-Learning (CQL)</h2>
+
+    <h3>9.1 A Different Approach: Push Down OOD Q-Values</h3>
+
+    <p>Instead of avoiding OOD queries, what if we explicitly <strong>penalize high Q-values on OOD actions</strong>?</p>
+
+    <div class="definition">
+        <strong>CQL Objective:</strong>
+        \[\hat{Q}^\pi = \arg\min_Q \max_\mu \mathbb{E}_{(s,a,s') \sim \mathcal{D}}\left[(Q(s,a) - y)^2\right] + \alpha \left(\mathbb{E}_{s \sim \mathcal{D}, a \sim \mu}[Q(s,a)] - \mathbb{E}_{(s,a) \sim \mathcal{D}}[Q(s,a)]\right)\]
+
+        <p>where:</p>
+        <ul>
+            <li>First term: Standard TD loss</li>
+            <li>Second term: Push down Q for high-Q actions (via \(\mu\))</li>
+            <li>Third term: Push up Q for in-distribution actions</li>
+        </ul>
+    </div>
+
+    <h3>9.2 Why This Works</h3>
+
+    <div class="intuition">
+        <strong>Conservative Value Estimation:</strong>
+        <ul>
+            <li>The term \(\mathbb{E}_{a \sim \mu}[Q(s, a)]\) is maximized over \(\mu\), encouraging it to find high-Q actions</li>
+            <li>We then push these Q-values down, making the estimate conservative</li>
+            <li>We push up Q-values for in-data actions to avoid being too conservative</li>
+        </ul>
+
+        <p><strong>Guarantee:</strong> For large enough \(\alpha\):</p>
+        \[\mathbb{E}_{\pi(a|s)}[\hat{Q}^\pi(s, a)] \leq \mathbb{E}_{\pi(a|s)}[Q^\pi(s, a)] \quad \text{for all } s \in \mathcal{D}\]
+    </div>
+
+    <h3>9.3 Practical Implementation</h3>
+
+    <p>With max-entropy regularization on \(\mu\), the optimal \(\mu(a|s) \propto \exp(Q(s, a))\), giving:</p>
+    \[\mathbb{E}_{a \sim \mu}[Q(s, a)] = \log \sum_a \exp(Q(s, a))\]
+
+    <p>This is the log-sum-exp (soft maximum) over actions, which can be computed without explicitly constructing \(\mu\).</p>
+
+    <div class="algorithm">
+        <strong>Algorithm: Conservative Q-Learning (CQL)</strong>
+        <ol>
+            <li><strong>Update Q-function:</strong>
+                \[\min_Q \mathbb{E}_\mathcal{D}\left[(Q(s,a) - y)^2\right] + \alpha \left(\mathbb{E}_s\left[\log \sum_{a'} \exp(Q(s, a'))\right] - \mathbb{E}_{(s,a) \sim \mathcal{D}}[Q(s,a)]\right)\]
+            </li>
+            <li><strong>Update Policy:</strong>
+                <ul>
+                    <li>Discrete: \(\pi(a|s) = \mathbf{1}[a = \arg\max_{a'} Q(s, a')]\)</li>
+                    <li>Continuous: \(\theta \leftarrow \theta + \eta \nabla_\theta \mathbb{E}_{s, a \sim \pi_\theta}[Q(s, a)]\)</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <h2 id="guidelines">10. Practical Guidelines</h2>
+
+    <h3>10.1 Algorithm Selection</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Method</th>
+            <th>Key Idea</th>
+            <th>Best For</th>
+        </tr>
+        <tr>
+            <td>Filtered BC</td>
+            <td>Imitate top trajectories</td>
+            <td>Simple baseline, narrow data</td>
+        </tr>
+        <tr>
+            <td>AWR</td>
+            <td>Weight by Monte Carlo advantages</td>
+            <td>Simple, large datasets</td>
+        </tr>
+        <tr>
+            <td>AWAC</td>
+            <td>TD advantages, in-data queries</td>
+            <td>Lower variance than AWR</td>
+        </tr>
+        <tr>
+            <td>IQL</td>
+            <td>Expectile regression for implicit improvement</td>
+            <td>Best overall offline + online fine-tuning</td>
+        </tr>
+        <tr>
+            <td>CQL</td>
+            <td>Conservative Q-values via penalty</td>
+            <td>Single hyperparameter, robust</td>
+        </tr>
+    </table>
+
+    <h3>10.2 Recommendations</h3>
+
+    <ul>
+        <li><strong>Pure Offline:</strong> Start with filtered BC, then try IQL or CQL</li>
+        <li><strong>Offline Pre-training + Online Fine-tuning:</strong> IQL works very well</li>
+        <li><strong>Diffusion Policies:</strong> IDQL (IQL + diffusion) is state-of-the-art</li>
+    </ul>
+
+    <h2 id="homework">11. Homework Problems</h2>
+
+    <h3>Problem 1: Distribution Shift Analysis</h3>
+    <p>Consider an MDP with 2 states \(\{s_1, s_2\}\) and 2 actions \(\{a_1, a_2\}\). The behavior policy is:</p>
+    <ul>
+        <li>At \(s_1\): \(\pi_\beta(a_1|s_1) = 0.9\), \(\pi_\beta(a_2|s_1) = 0.1\)</li>
+        <li>At \(s_2\): \(\pi_\beta(a_1|s_2) = 0.5\), \(\pi_\beta(a_2|s_2) = 0.5\)</li>
+    </ul>
+
+    <p>(a) If we collect 1000 transitions from \(s_1\), approximately how many will have action \(a_2\)?</p>
+    <p>(b) Suppose the learned policy \(\pi_\theta(a_2|s_1) = 0.8\). Explain why the Q-value \(Q(s_1, a_2)\) might be inaccurate.</p>
+    <p>(c) How do IQL and CQL address this problem differently?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) Approximately 100 transitions (10% of 1000)</p>
+        <p>(b) With only ~100 samples of \((s_1, a_2)\), the Q-value estimate will be high variance. Worse, if the policy queries \(Q(s_1, a_2)\) during bootstrapping but the next-action targets come from rare \(a_2\) trajectories, errors propagate. If using the policy's actions for TD targets, \(\pi_\theta\) will query \(a_2\) 80% of the time, but we only have 10% coverage!</p>
+        <p>(c) <strong>IQL:</strong> Never queries Q on actions outside the data - uses expectile regression to implicitly find better policy within data support. <strong>CQL:</strong> Allows OOD queries but penalizes high Q-values outside the data distribution, making them conservative.</p>
+    </div>
+
+    <h3>Problem 2: Expectile Regression</h3>
+    <p>Given samples \([2, 4, 6, 8, 10]\) with equal probability:</p>
+    <p>(a) What value minimizes the standard MSE loss?</p>
+    <p>(b) For the expectile loss with \(\lambda = 0.7\), set up the optimization problem and explain qualitatively whether the minimizer will be above or below the mean.</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) The mean: \(\frac{2+4+6+8+10}{5} = 6\)</p>
+        <p>(b) With \(\lambda = 0.7\), errors where we underestimate (i.e., \(V < x_i\)) are weighted by 0.7, while overestimates are weighted by 0.3. This means underestimation is penalized more heavily, so the optimizer will prefer to overestimate slightly. The solution will be <strong>above the mean</strong>, around 7-8.</p>
+        <p>Specifically, the loss is: \(\sum_i \ell_\lambda^2(V - x_i)\) where overestimation (\(V > x_i\)) is penalized less.</p>
+    </div>
+
+    <h3>Problem 3: Trajectory Stitching</h3>
+    <p>Consider an offline dataset with two trajectories:</p>
+    <ul>
+        <li>Trajectory A: \(s_0 \xrightarrow{a=\text{left}} s_1 \xrightarrow{a=\text{left}} s_2\), total return = 5</li>
+        <li>Trajectory B: \(s_0 \xrightarrow{a=\text{right}} s_3 \xrightarrow{a=\text{right}} s_4\), total return = 10</li>
+    </ul>
+
+    <p>(a) What policy would imitation learning learn at \(s_0\)?</p>
+    <p>(b) What would filtered BC (top 50%) learn?</p>
+    <p>(c) What would AWR learn (approximately)?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) <strong>Imitation Learning:</strong> Average of both trajectories → 50% left, 50% right at \(s_0\)</p>
+        <p>(b) <strong>Filtered BC (top 50%):</strong> Only keeps trajectory B → 100% right at \(s_0\)</p>
+        <p>(c) <strong>AWR:</strong> Computes advantages:
+        <ul>
+            <li>\(V(s_0) = \frac{5+10}{2} = 7.5\)</li>
+            <li>\(A(s_0, \text{left}) = 5 - 7.5 = -2.5\) → weight \(\exp(-2.5/\alpha)\)</li>
+            <li>\(A(s_0, \text{right}) = 10 - 7.5 = 2.5\) → weight \(\exp(2.5/\alpha)\)</li>
+        </ul>
+        For reasonable \(\alpha\), the policy heavily favors "right" (e.g., ~88% for \(\alpha=1\)).</p>
+    </div>
+
+    <h3>Problem 4: CQL Analysis</h3>
+    <p>Explain why CQL pushes up Q-values for in-distribution actions in addition to pushing down Q-values for potentially OOD actions. What would happen if we only pushed down?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>If we only pushed down on high-Q actions without pushing up on in-data actions:</p>
+        <ul>
+            <li>All Q-values would collapse toward zero or negative values</li>
+            <li>The learned policy would have no useful signal to distinguish good from bad actions</li>
+            <li>The Q-function would be overly pessimistic even for good, in-distribution actions</li>
+        </ul>
+        <p>By pushing up in-data Q-values while pushing down potential OOD Q-values, CQL maintains meaningful Q-value differences within the data support while being conservative about OOD actions. This ensures the policy prefers in-distribution actions while still distinguishing good from bad within that distribution.</p>
+    </div>
+
+    <h2 id="takeaways">12. Key Takeaways</h2>
+
+    <div class="key-takeaway">
+        <strong>Must-Know Concepts for Exams:</strong>
+
+        <h4>1. Offline RL Problem</h4>
+        <p>Learning from a fixed dataset without environment interaction. Key challenge: distribution shift between behavior policy \(\pi_\beta\) and learned policy \(\pi_\theta\).</p>
+
+        <h4>2. Why Off-Policy Methods Fail</h4>
+        <p>Q-function queries on OOD actions lead to overestimation → policy exploits errors → vicious cycle.</p>
+
+        <h4>3. Implicit Policy Constraint Methods</h4>
+        <ul>
+            <li><strong>AWR:</strong> \(\max_\theta \mathbb{E}_\mathcal{D}[\log \pi_\theta(a|s) \exp(\frac{1}{\alpha}A(s,a))]\)</li>
+            <li><strong>IQL:</strong> Expectile regression to learn V for better policy without OOD queries</li>
+        </ul>
+
+        <h4>4. Conservative Methods</h4>
+        <p><strong>CQL:</strong> Push down Q-values on OOD actions, push up on in-data actions.</p>
+
+        <h4>5. Trajectory Stitching</h4>
+        <p>Offline RL can combine good segments from different trajectories → outperform behavior policy and imitation learning.</p>
+
+        <h4>6. Expectile Loss</h4>
+        \[\ell_\lambda^2(x) = |\lambda - \mathbf{1}[x < 0]| \cdot x^2\]
+        <p>\(\lambda > 0.5\) → higher than mean; \(\lambda < 0.5\) → lower than mean.</p>
+    </div>
+
+    <h2 id="interview">13. Interview Questions</h2>
+
+    <h3>Q1: What is the key challenge in offline RL and why can't we just use standard off-policy algorithms?</h3>
+    <p><strong>Answer:</strong> The key challenge is <strong>distribution shift</strong> between the behavior policy (that collected data) and the learned policy. Standard off-policy algorithms like SAC query the Q-function on actions from the current policy \(\pi_\theta\), which may be out-of-distribution relative to the dataset. For these OOD actions, Q-values are unreliable (essentially random), and the policy will exploit overestimated Q-values, leading to a vicious cycle of increasing overestimation and policy degradation.</p>
+
+    <h3>Q2: How does IQL avoid querying out-of-distribution actions?</h3>
+    <p><strong>Answer:</strong> IQL uses three key techniques:</p>
+    <ol>
+        <li><strong>Value function with expectile loss:</strong> Fits V using only (s, a) pairs from the data, with asymmetric loss to estimate value for a better-than-behavior policy</li>
+        <li><strong>Q-function with V as target:</strong> Uses \(\hat{V}(s')\) as the bootstrap target instead of sampling \(a' \sim \pi\)</li>
+        <li><strong>Policy extraction:</strong> Uses advantage-weighted regression on in-data actions only</li>
+    </ol>
+    <p>At no point does IQL query Q or V on actions outside the dataset.</p>
+
+    <h3>Q3: What is trajectory stitching and why is it important?</h3>
+    <p><strong>Answer:</strong> Trajectory stitching is the ability to combine good segments from different trajectories to create a better overall policy. For example, if trajectory A has a good start but bad ending, and trajectory B has a bad start but good ending, an offline RL algorithm can learn to take A's beginning and switch to B's strategy. This is important because it allows <strong>offline RL to outperform both imitation learning and the best single trajectory</strong> in the dataset. Imitation learning cannot do this - it would average behaviors at decision points.</p>
+
+    <h3>Q4: Compare IQL and CQL - when would you use each?</h3>
+    <p><strong>Answer:</strong></p>
+    <ul>
+        <li><strong>IQL:</strong> Never queries OOD actions, uses expectile regression for implicit policy improvement. Best for offline pretraining + online finetuning. More hyperparameters (expectile \(\lambda\), temperature \(\alpha\)).</li>
+        <li><strong>CQL:</strong> Allows OOD queries but penalizes them. Single main hyperparameter (\(\alpha\)). Good when you want simplicity and robustness.</li>
+    </ul>
+    <p>In practice, IQL often performs best, especially when combined with diffusion policies (IDQL).</p>
+
+    <h3>Q5: What happens if the behavior policy is deterministic?</h3>
+    <p><strong>Answer:</strong> If \(\pi_\beta\) is deterministic, every state always leads to the same action and trajectory. Then:</p>
+    <ul>
+        <li>The empirical return equals \(V(s)\) for every trajectory through \(s\)</li>
+        <li>All advantage estimates become 0</li>
+        <li>AWR/IQL reduce to vanilla imitation learning</li>
+    </ul>
+    <p>This is actually correct behavior - with no action variability in the data, we cannot identify which actions are better, so we should just imitate. This highlights that <strong>diverse data</strong> is crucial for offline RL to improve over the behavior policy.</p>
+
+    <h3>Q6: How does the choice of \(\lambda\) in IQL's expectile regression affect learning?</h3>
+    <p><strong>Answer:</strong></p>
+    <ul>
+        <li>\(\lambda = 0.5\): Standard MSE, learns \(V^{\pi_\beta}\) (average policy value)</li>
+        <li>\(\lambda > 0.5\) (e.g., 0.7, 0.9): Learns value for a better-than-average policy. Higher \(\lambda\) → more aggressive improvement, but may overfit to best trajectories</li>
+        <li>\(\lambda < 0.5\): More conservative, learns lower-than-average value</li>
+    </ul>
+    <p>In practice, \(\lambda \approx 0.7\)-\(0.9\) works well. Too high risks instability; too low won't improve over \(\pi_\beta\).</p>
+
+    <div class="nav-links">
+        <a href="lecture_06_q_learning.html">&larr; Previous: Q-Learning</a>
+        <a href="lecture_08_reward_learning.html">Next: Reward Learning &rarr;</a>
+    </div>
+
+</body>
+</html>

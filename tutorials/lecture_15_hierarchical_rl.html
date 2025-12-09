@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 15: Hierarchical Imitation and Reinforcement Learning - CS224R Deep RL</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1 {
+            color: #1a5276;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            color: #2471a3;
+            margin-top: 40px;
+            border-left: 4px solid #3498db;
+            padding-left: 15px;
+        }
+        h3 {
+            color: #1a5276;
+            margin-top: 30px;
+        }
+        h4 {
+            color: #2874a6;
+            margin-top: 25px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 5px solid #3498db;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 5px solid #f1c40f;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 5px solid #e74c3c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 5px solid #1abc9c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .algorithm {
+            background-color: #f4ecf7;
+            border-left: 5px solid #9b59b6;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .example {
+            background-color: #eafaf1;
+            border-left: 5px solid #27ae60;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background-color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background-color: #3498db;
+            color: white;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .homework-problem {
+            background-color: #fff3e6;
+            border: 2px solid #e67e22;
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+        }
+        .solution {
+            background-color: #e6ffe6;
+            border: 1px solid #27ae60;
+            padding: 15px;
+            margin-top: 10px;
+            border-radius: 5px;
+        }
+        .interview-question {
+            background-color: #e6f3ff;
+            border: 2px solid #2980b9;
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+        }
+        code {
+            background-color: #f8f8f8;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.95em;
+            border: 1px solid #e0e0e0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+        .toc {
+            background-color: #fff;
+            padding: 20px 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        .toc ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .toc > ul > li {
+            margin: 10px 0;
+        }
+        .toc ul ul {
+            padding-left: 25px;
+            margin-top: 5px;
+        }
+        .toc a {
+            color: #2471a3;
+            text-decoration: none;
+        }
+        .toc a:hover {
+            text-decoration: underline;
+        }
+        .diagram {
+            background-color: #fff;
+            border: 2px solid #3498db;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .diagram-caption {
+            font-style: italic;
+            color: #666;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-links">
+        <a href="lecture_14_exploration.html">&larr; Previous: Exploration</a>
+        <a href="lecture_16_autonomy.html">Next: Autonomy &rarr;</a>
+    </div>
+
+    <h1>Lecture 15: Hierarchical Imitation and Reinforcement Learning</h1>
+
+    <div class="toc">
+        <h3>Table of Contents</h3>
+        <ul>
+            <li><a href="#motivation">1. Motivation: Long-Horizon Tasks</a>
+                <ul>
+                    <li><a href="#why-hard">1.1 Why Long-Horizon Tasks are Hard</a></li>
+                    <li><a href="#main-idea">1.2 The Main Idea of Hierarchy</a></li>
+                    <li><a href="#why-hierarchy-helps">1.3 Why Hierarchy May Help</a></li>
+                </ul>
+            </li>
+            <li><a href="#design-choices">2. Key Design Choices</a>
+                <ul>
+                    <li><a href="#goal-representation">2.1 Goal/Skill Representation</a></li>
+                    <li><a href="#supervision">2.2 Supervision for Each Level</a></li>
+                    <li><a href="#when-transition">2.3 When to Transition Between Goals</a></li>
+                </ul>
+            </li>
+            <li><a href="#hier-il">3. Hierarchical Imitation Learning</a>
+                <ul>
+                    <li><a href="#language-subgoals-il">3.1 Language Subgoals</a></li>
+                    <li><a href="#image-subgoals-il">3.2 Image Subgoals</a></li>
+                </ul>
+            </li>
+            <li><a href="#hier-rl">4. Hierarchical Reinforcement Learning</a>
+                <ul>
+                    <li><a href="#state-goals-rl">4.1 State-Based Goals</a></li>
+                    <li><a href="#language-goals-rl">4.2 Language Goals</a></li>
+                    <li><a href="#skill-discovery">4.3 Unsupervised Skill Discovery</a></li>
+                </ul>
+            </li>
+            <li><a href="#alternatives">5. Alternatives: Flat Policies and Chain of Thought</a></li>
+            <li><a href="#homework">6. Homework Problems</a></li>
+            <li><a href="#takeaways">7. Key Takeaways</a></li>
+            <li><a href="#interview">8. Interview Questions</a></li>
+        </ul>
+    </div>
+
+    <h2 id="motivation">1. Motivation: Long-Horizon Tasks</h2>
+
+    <p>This lecture builds on multi-task and meta-RL concepts to address an even more challenging problem: <strong>how can we solve tasks that require stringing together many subtasks over long time horizons?</strong></p>
+
+    <h3 id="why-hard">1.1 Why Long-Horizon Tasks are Hard</h3>
+
+    <div class="example">
+        <strong>Examples of Long-Horizon Tasks:</strong>
+        <ul>
+            <li><strong>Robotics:</strong> Cook focaccia, clean a bedroom, make trail mix</li>
+            <li><strong>LLM Agents:</strong> Fix a bug causing neural network training loss to explode</li>
+            <li><strong>Autonomous Driving:</strong> Drive from Stanford to Yosemite</li>
+            <li><strong>Document Processing:</strong> Give feedback on an 8-page report</li>
+            <li><strong>Web Agents:</strong> Plan and book a one-week vacation</li>
+        </ul>
+    </div>
+
+    <div class="definition">
+        <strong>Why Long-Horizon Tasks are Fundamentally Difficult:</strong>
+        <ol>
+            <li><strong>Large state visitation:</strong> The policy must handle a very large distribution of states encountered along the way</li>
+            <li><strong>Many opportunities for mistakes:</strong> Each timestep is a chance to err, and errors compound over time</li>
+            <li><strong>Getting stuck:</strong> Certain mistakes can lead to states where the policy keeps taking the same wrong action (deterministic loops)</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>The Cheesecake Problem:</strong>
+        <p>Consider training a robot to bake a cheesecake. If we train a single "flat" policy that maps observations directly to motor commands for this entire task, it's extraordinarily difficult. The policy must simultaneously:</p>
+        <ul>
+            <li>Know where to go to buy ingredients</li>
+            <li>Know how to walk to the store</li>
+            <li>Know how to interact with store items</li>
+            <li>Know how to mix, bake, decorate...</li>
+        </ul>
+        <p>But consider: "contract quad muscle" is easy. "Take a step" is easy. "Walk to door" is manageable. The key insight is that we can <strong>decompose hard tasks into easier subtasks</strong>.</p>
+    </div>
+
+    <h3 id="main-idea">1.2 The Main Idea of Hierarchy</h3>
+
+    <div class="definition">
+        <strong>Hierarchical Policy Structure:</strong>
+
+        <p>Instead of a single policy \(\pi(a_t | o_t)\), we use two (or more) levels:</p>
+
+        <ol>
+            <li><strong>High-Level Policy \(\pi_{HL}\):</strong> Predicts intermediate goals/subgoals
+                $$g_t = \pi_{HL}(\cdot | o_t, \text{prompt})$$
+            </li>
+            <li><strong>Low-Level Policy \(\pi_{LL}\):</strong> Predicts primitive actions to accomplish the current goal
+                $$a_t = \pi_{LL}(\cdot | o_t, g_t)$$
+            </li>
+        </ol>
+
+        <p>The low-level policy typically operates at <strong>higher frequency</strong> than the high-level policy (e.g., LL at 50Hz, HL at 1Hz).</p>
+    </div>
+
+    <div class="diagram">
+        <pre>
+        "Bake a cheesecake" (high-level goal)
+               |
+               v
+        +------------+
+        |   π_HL     |  <-- predicts subgoals g_t
+        +------------+
+               |
+          g_t = "find pot"
+               |
+               v
+        +------------+
+        |   π_LL     |  <-- predicts primitive actions
+        +------------+
+               |
+               v
+        a_t (motor commands)
+        </pre>
+        <div class="diagram-caption">Two-level hierarchical policy architecture</div>
+    </div>
+
+    <p><strong>Terminology:</strong> The intermediate outputs have many names in the literature:</p>
+    <ul>
+        <li>Subgoals, subtasks</li>
+        <li>Skills, options</li>
+        <li>High-level actions</li>
+    </ul>
+
+    <div class="algorithm">
+        <strong>Algorithm: Rolling Out a Hierarchical Policy</strong>
+
+        <ol>
+            <li>Observe initial observation \(o_1\)</li>
+            <li>Plan goal: \(g_t \sim \pi_{HL}(\cdot | o_t, \text{prompt})\)</li>
+            <li>Until new goal is selected:
+                <ol type="a">
+                    <li>Execute action: \(a_t \sim \pi_{LL}(\cdot | o_t, g_t)\)</li>
+                    <li>Observe new observation \(o_{t+1}\)</li>
+                    <li>\(t \leftarrow t + 1\)</li>
+                </ol>
+            </li>
+            <li>Return to step 2 when goal completed (or after fixed steps)</li>
+        </ol>
+    </div>
+
+    <h3 id="why-hierarchy-helps">1.3 Why Hierarchy May Help</h3>
+
+    <div class="key-takeaway">
+        <strong>Benefits of Hierarchical Policies:</strong>
+
+        <ol>
+            <li><strong>Intermediate supervision signal:</strong> Low-level policy gets rewards for completing subtasks, not just the final task. This provides denser, more informative learning signal.</li>
+
+            <li><strong>Knowledge sharing across subtasks:</strong> The low-level multi-task policy explicitly shares parameters across similar subtasks. If "pick up cup" and "pick up bowl" are similar, data from one helps the other.</li>
+
+            <li><strong>Structured exploration (for RL):</strong> Exploring in goal space is often more tractable than exploring in primitive action space. The high-level policy proposes goals, structuring the exploration.</li>
+
+            <li><strong>Computational efficiency:</strong> The expensive "reasoning" computation (high-level planning) runs at lower frequency. The fast "execution" computation (low-level actions) runs at high frequency.</li>
+        </ol>
+    </div>
+
+    <div class="example">
+        <strong>Why Intermediate Supervision Matters:</strong>
+        <p>Consider making pasta with sparse rewards (only reward when pasta is cooked):</p>
+        <ul>
+            <li><strong>Flat policy:</strong> Gets essentially no learning signal until accidentally completing entire task</li>
+            <li><strong>Hierarchical:</strong> Low-level policy gets rewarded for "find pot", "boil water", "find pasta" - much more frequent feedback</li>
+        </ul>
+        <p>Even in imitation learning (no rewards), without explicit subtask structure, the policy might oscillate between subtasks or fail to commit to a coherent sequence.</p>
+    </div>
+
+    <h2 id="design-choices">2. Key Design Choices</h2>
+
+    <h3 id="goal-representation">2.1 Goal/Skill Representation</h3>
+
+    <p>The choice of how to represent intermediate goals \(g_t\) is crucial and often domain-specific.</p>
+
+    <div class="definition">
+        <strong>Properties of Good Goal Representations:</strong>
+        <ol>
+            <li><strong>Expressive:</strong> Can communicate many different low-level behaviors</li>
+            <li><strong>Structured:</strong> Similar behaviors should have similar goal representations (for generalization)</li>
+            <li><strong>Appropriate abstraction level:</strong> Not too low-level (defeats purpose), not too high-level (too hard for LL policy)</li>
+        </ol>
+    </div>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Domain</th>
+            <th>Possible Goal Representation</th>
+            <th>Example</th>
+        </tr>
+        <tr>
+            <td>Robot cooking</td>
+            <td>Natural language</td>
+            <td>"Beat the eggs", "Open the cabinet"</td>
+        </tr>
+        <tr>
+            <td>Autonomous biking</td>
+            <td>GPS waypoints</td>
+            <td>(37.4419, -122.1430)</td>
+        </tr>
+        <tr>
+            <td>Web agent</td>
+            <td>Natural language</td>
+            <td>"Search for hotels in Paris"</td>
+        </tr>
+        <tr>
+            <td>Robot manipulation</td>
+            <td>Goal images</td>
+            <td>Image of desired object configuration</td>
+        </tr>
+        <tr>
+            <td>Navigation</td>
+            <td>Goal states</td>
+            <td>Target (x, y, z) position</td>
+        </tr>
+        <tr>
+            <td>Legal document drafting</td>
+            <td>Structured language</td>
+            <td>"Write introduction section covering..."</td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <strong>Structure in Goal Space:</strong>
+        <p>Consider GPS coordinates for navigation: coordinates (37.44, -122.14) and (37.45, -122.14) are close in representation space AND require similar actions. This structure helps the low-level policy generalize.</p>
+        <p>Contrast with one-hot task IDs: Task 1 and Task 2 are equally distant in representation regardless of their actual similarity. This makes learning harder.</p>
+    </div>
+
+    <h3 id="supervision">2.2 Supervision for Each Level</h3>
+
+    <div class="warning">
+        <strong>Critical Insight:</strong> If you train high-level and low-level policies end-to-end with a <em>latent</em> goal representation (no interpretable structure), you essentially have a <strong>flat policy with a particular architecture</strong>. The hierarchy provides no additional benefit!
+
+        <p>Think carefully about where the benefits of hierarchy come from. Without explicit intermediate supervision or structured goal spaces, hierarchy is just architecture, not methodology.</p>
+    </div>
+
+    <div class="definition">
+        <strong>Supervision Principles:</strong>
+
+        <p><strong>Low-Level Policy:</strong></p>
+        <ul>
+            <li>Trained to accomplish the given goal \(g\), <em>not</em> the original long-horizon task</li>
+            <li>Gets rewards for goal completion (reaching target state, completing subtask)</li>
+            <li>Key question: For which distribution of goals should it train?</li>
+            <li>Ideally: Whatever goals the high-level policy will actually output</li>
+        </ul>
+
+        <p><strong>High-Level Policy:</strong></p>
+        <ul>
+            <li>Trained to accomplish the original long-horizon task</li>
+            <li>Gets rewards for overall task success</li>
+            <li>Key question: Which low-level policy does it assume?</li>
+            <li>Ideally: The actual learned low-level policy with its capabilities and limitations</li>
+        </ul>
+    </div>
+
+    <div class="warning">
+        <strong>The Chicken-and-Egg Problem:</strong>
+        <ul>
+            <li>Low-level policy should work for goals the high-level policy will output... but we haven't learned the high-level policy yet</li>
+            <li>High-level policy should account for low-level policy's capabilities... but we haven't learned the low-level policy yet</li>
+        </ul>
+
+        <p><strong>Solution:</strong> Train them separately first, but at least one policy should be <strong>adapted to the deficiencies of the other</strong>. Ideally, both are fine-tuned jointly.</p>
+    </div>
+
+    <div class="example">
+        <strong>State Coverage Gaps:</strong>
+        <p>Consider making pasta with subtasks: find pot → boil water → find pasta → cook pasta.</p>
+
+        <p>If the "find pasta" skill was only trained starting from the initial state (not from the stove), it might fail when the high-level policy commands "find pasta" after "boil water" (when you're at the stove).</p>
+
+        <p><strong>Key:</strong> Skills should work from states where they'll actually be commanded, not just from arbitrary states. There must be <strong>overlap</strong> in state coverage between consecutive skills.</p>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>LLMs as High-Level Policies:</strong>
+        <p>Large language models are often surprisingly good high-level policies! Given a task like "make pasta," LLMs can enumerate reasonable subtasks. However, they may not know:</p>
+        <ul>
+            <li>Which order works best for the specific low-level policy</li>
+            <li>The robot's specific capabilities and limitations</li>
+            <li>What affordances exist in the current environment</li>
+        </ul>
+        <p>Therefore, adaptation/fine-tuning remains important even when using LLMs as high-level planners.</p>
+    </div>
+
+    <h3 id="when-transition">2.3 When to Transition Between Goals</h3>
+
+    <p>A critical design decision: how often should we re-query the high-level policy for a new goal?</p>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Option</th>
+            <th>Approach</th>
+            <th>Pros</th>
+            <th>Cons</th>
+        </tr>
+        <tr>
+            <td><strong>Option 1:</strong> Goal Completion</td>
+            <td>Re-query when low-level policy completes \(g_t\) (estimated via progress/success classifier)</td>
+            <td>
+                <ul>
+                    <li>Ideal in principle</li>
+                    <li>Most compute-efficient</li>
+                </ul>
+            </td>
+            <td>
+                <ul>
+                    <li>Hard to estimate completion</li>
+                    <li>Must handle mistakes requiring goal backtracking</li>
+                    <li><strong>Errors are fatal:</strong> wrong completion estimate → stuck</li>
+                </ul>
+            </td>
+        </tr>
+        <tr>
+            <td><strong>Option 2:</strong> Fixed Frequency</td>
+            <td>Re-query every \(n\) timesteps</td>
+            <td>
+                <ul>
+                    <li>Simple to implement</li>
+                    <li>Errors less fatal</li>
+                </ul>
+            </td>
+            <td>
+                <ul>
+                    <li>Wastes compute</li>
+                    <li>Trade-off: small \(n\) = more HL burden; large \(n\) = delays in goal transitions</li>
+                </ul>
+            </td>
+        </tr>
+    </table>
+
+    <div class="warning">
+        <strong>Why Option 2 is Often Preferred:</strong>
+        <p>Errors in Option 1 (completion estimation) can cause the agent to get <strong>perpetually stuck</strong>. If the policy incorrectly thinks it's not done, it stays in the same state forever.</p>
+        <p>Errors in Option 2 (wrong subtask prediction) only cause \(n\) wrong actions before correction. This is recoverable.</p>
+        <p><strong>In practice:</strong> Most hierarchical systems use fixed frequency re-querying, choosing fairly frequent intervals to minimize stuck states.</p>
+    </div>
+
+    <h2 id="hier-il">3. Hierarchical Imitation Learning</h2>
+
+    <h3 id="language-subgoals-il">3.1 Language Subgoals</h3>
+
+    <div class="algorithm">
+        <strong>Hierarchical IL with Language Subgoals</strong>
+
+        <p><strong>Data:</strong> Long-horizon demonstrations segmented with language labels</p>
+        <ul>
+            <li>Full demonstration of task (e.g., make trail mix)</li>
+            <li>Segments labeled with language commands (e.g., "pick up bag", "scoop peanuts")</li>
+            <li>Segments have variable length</li>
+        </ul>
+
+        <p><strong>Training:</strong></p>
+        <ol>
+            <li><strong>High-Level Policy:</strong> \(\pi_{HL}(l | o_t)\) predicts language labels from RGB images</li>
+            <li><strong>Low-Level Policy:</strong> \(\pi_{LL}(a | o_t, l)\) predicts actions from observations + language</li>
+        </ol>
+
+        <p><strong>Execution:</strong> High-level outputs language at ~1Hz, low-level outputs joint commands at ~50Hz</p>
+    </div>
+
+    <div class="example">
+        <strong>DAgger for Hierarchical Policies:</strong>
+        <p>A powerful technique: apply DAgger to the <strong>high-level policy</strong> in language space!</p>
+
+        <p><strong>Process:</strong></p>
+        <ol>
+            <li>Freeze the low-level policy</li>
+            <li>Run the full system (HL + LL)</li>
+            <li>When mistakes occur, provide <strong>language corrections</strong> that override the high-level policy</li>
+            <li>Fine-tune high-level policy on these corrections</li>
+        </ol>
+
+        <p><strong>Result:</strong> High-level policy learns to compensate for low-level policy deficiencies. If LL struggles with "move scoop to bag," HL learns to issue corrective commands like "go higher, move left, then move scoop to bag."</p>
+
+        <p><strong>Empirical Results:</strong></p>
+        <ul>
+            <li>Hierarchy vs. Flat: +34% task progress</li>
+            <li>DAgger vs. Vanilla IL: Additional improvement on top of hierarchy</li>
+        </ul>
+    </div>
+
+    <h3 id="image-subgoals-il">3.2 Image Subgoals</h3>
+
+    <div class="algorithm">
+        <strong>Hierarchical IL with Image Subgoals</strong>
+
+        <p><strong>Architecture:</strong></p>
+        <ul>
+            <li><strong>High-Level Policy:</strong> Image generative model (e.g., diffusion model) that predicts future images
+                $$o_{t+k} = \pi_{HL}(o_t, \text{goal})$$
+            </li>
+            <li><strong>Low-Level Policy:</strong> Goal-image conditioned policy
+                $$a_t = \pi_{LL}(o_t, o_{goal})$$
+            </li>
+        </ul>
+
+        <p><strong>Benefits:</strong></p>
+        <ul>
+            <li>No need for language annotations - just need demonstration videos!</li>
+            <li>High-level policy can be trained on <strong>unlabeled video data</strong> (YouTube, human demonstrations)</li>
+            <li>Better generalization to novel objects (images describe objects that may be hard to name in language)</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>SuSIE: Subgoal Synthesis via Image Editing</strong>
+        <p>Task: "move wooden bowl to top of table"</p>
+        <ol>
+            <li>High-level generates subgoal image: gripper approaching bowl</li>
+            <li>Low-level executes to reach subgoal image</li>
+            <li>High-level generates next subgoal: gripper holding bowl above destination</li>
+            <li>Low-level executes...</li>
+        </ol>
+
+        <p><strong>Result:</strong> Adding human video data to high-level policy training improves performance over robot-only data.</p>
+    </div>
+
+    <h2 id="hier-rl">4. Hierarchical Reinforcement Learning</h2>
+
+    <h3 id="state-goals-rl">4.1 State-Based Goals</h3>
+
+    <div class="algorithm">
+        <strong>HIRO: Data-Efficient Hierarchical RL</strong>
+
+        <p><strong>Goal Representation:</strong> Relative target positions (e.g., relative position of agent and objects)</p>
+
+        <p><strong>Training:</strong></p>
+        <ul>
+            <li><strong>Low-Level:</strong> Goal-conditioned policy with goal-reaching reward</li>
+            <li><strong>High-Level:</strong> Outputs goal states as "high-level actions"</li>
+            <li>Uses <strong>hindsight relabeling</strong> for high-level actions</li>
+            <li>Off-policy algorithm enables efficient learning</li>
+        </ul>
+
+        <p><strong>Key Insight:</strong> Hindsight relabeling can be applied at the high level! If the high-level policy commanded goal \(g\) but the agent reached \(g'\), relabel the high-level action as \(g'\).</p>
+    </div>
+
+    <div class="example">
+        <strong>Complex Navigation Tasks:</strong>
+        <p>An ant agent needs to reach a goal location by:</p>
+        <ul>
+            <li>Pushing a block to create a bridge over a gap</li>
+            <li>Moving an obstacle out of the way</li>
+        </ul>
+        <p>These are impossible for greedy, non-hierarchical policies. The agent must take actions that seem to move <em>away</em> from the goal (pushing the block) to eventually succeed.</p>
+        <p>Hierarchy enables this: high-level policy learns "first go to block, then push block to position X, then cross bridge."</p>
+    </div>
+
+    <h3 id="language-goals-rl">4.2 Language Goals</h3>
+
+    <div class="algorithm">
+        <strong>Hierarchical RL with Language</strong>
+
+        <p><strong>Setup:</strong></p>
+        <ul>
+            <li>Low-level: Language-conditioned policy</li>
+            <li>High-level: Outputs language commands</li>
+        </ul>
+
+        <p><strong>Training:</strong></p>
+        <ul>
+            <li>Hindsight <strong>language relabeling</strong>: After a trajectory, relabel what language command would have been appropriate</li>
+            <li>High-level learns to output language that the low-level can execute</li>
+        </ul>
+
+        <p><strong>Challenge:</strong> Outputting language is harder than outputting continuous vectors. Early work (2019) demonstrated this on relatively simple tasks (object arrangement).</p>
+    </div>
+
+    <h3 id="skill-discovery">4.3 Unsupervised Skill Discovery</h3>
+
+    <div class="definition">
+        <strong>Skill Discovery without Supervision:</strong>
+        <p>An exciting research direction: can we <strong>discover useful skills</strong> without any task supervision?</p>
+
+        <p><strong>Approach (DIAYN - Diversity is All You Need):</strong></p>
+        <ul>
+            <li>Train a latent-conditioned policy \(\pi(a | s, z)\)</li>
+            <li>Objective: Maximize <strong>mutual information</strong> between skill \(z\) and states visited</li>
+            <li>Result: Different \(z\) values produce different, distinguishable behaviors</li>
+        </ul>
+
+        <p><strong>Discovered skills:</strong> Walking forward, walking backward, flipping, running...</p>
+    </div>
+
+    <div class="warning">
+        <strong>Challenges with Skill Discovery:</strong>
+        <ul>
+            <li>Discovered skills may not be useful for downstream tasks</li>
+            <li>Scales poorly to high-dimensional state spaces</li>
+            <li>Active research area - not yet practical at large scale</li>
+        </ul>
+    </div>
+
+    <h2 id="alternatives">5. Alternatives: Flat Policies and Chain of Thought</h2>
+
+    <div class="definition">
+        <strong>Three Approaches Compared:</strong>
+
+        <table class="comparison-table">
+            <tr>
+                <th>Approach</th>
+                <th>Structure</th>
+                <th>Characteristics</th>
+            </tr>
+            <tr>
+                <td><strong>Flat Policy</strong></td>
+                <td>\(\pi(a | o, \text{task})\)</td>
+                <td>Single policy maps observation to action. Simple but struggles with long horizons.</td>
+            </tr>
+            <tr>
+                <td><strong>Hierarchical</strong></td>
+                <td>\(\pi_{HL}(g | o, \text{task})\)<br>\(\pi_{LL}(a | o, g)\)</td>
+                <td>Two separate policies. High-level runs at lower frequency. Separate training possible.</td>
+            </tr>
+            <tr>
+                <td><strong>Chain of Thought</strong></td>
+                <td>\(\pi(g, a | o, \text{task})\)</td>
+                <td>Single policy outputs goal THEN action sequentially. Benefits of intermediate reasoning without separate policies.</td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="intuition">
+        <strong>Chain of Thought as "Implicit" Hierarchy:</strong>
+        <p>Chain of thought can achieve similar benefits to hierarchy:</p>
+        <ul>
+            <li>Can benefit from same intermediate supervision (predict subtask, then action)</li>
+            <li>Forces explicit reasoning about current subtask</li>
+        </ul>
+
+        <p><strong>Limitations:</strong></p>
+        <ul>
+            <li>No computational savings - must run full model at every timestep</li>
+            <li>Less explicit knowledge sharing across subtasks</li>
+        </ul>
+
+        <p><strong>Status:</strong> No conclusive empirical comparison yet. Active research area.</p>
+    </div>
+
+    <h2 id="homework">6. Homework Problems</h2>
+
+    <div class="homework-problem">
+        <h4>Problem 1: Goal Representation Design</h4>
+        <p>You are designing a hierarchical system for a robot that must prepare different coffee drinks (espresso, latte, cappuccino, etc.).</p>
+
+        <p>(a) Propose three different goal representation schemes for the high-level policy output. For each, discuss expressiveness, structure, and abstraction level.</p>
+
+        <p>(b) If the robot has never seen a "flat white" before but has made lattes and cappuccinos, which representation would best support generalization? Why?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Three Goal Representations:</strong></p>
+
+            <ol>
+                <li><strong>One-hot task vector:</strong>
+                    <ul>
+                        <li><em>Expressiveness:</em> Limited to pre-defined drink types</li>
+                        <li><em>Structure:</em> Poor - "latte" and "cappuccino" equally distant despite similar preparation</li>
+                        <li><em>Abstraction:</em> Appropriate - specifies drink without over-specifying actions</li>
+                    </ul>
+                </li>
+
+                <li><strong>Natural language:</strong> "Steam milk to 150°F", "Pull double shot"
+                    <ul>
+                        <li><em>Expressiveness:</em> Very high - can describe any subtask</li>
+                        <li><em>Structure:</em> Good - semantic similarity in language space corresponds to action similarity</li>
+                        <li><em>Abstraction:</em> Flexible - can vary from high-level ("make a latte") to detailed ("steam milk 30 seconds")</li>
+                    </ul>
+                </li>
+
+                <li><strong>Goal images:</strong> Image of desired intermediate state
+                    <ul>
+                        <li><em>Expressiveness:</em> High - can show any configuration</li>
+                        <li><em>Structure:</em> Good - similar visual states have similar pixel representations</li>
+                        <li><em>Abstraction:</em> Medium - specifies target state but not how to get there</li>
+                    </ul>
+                </li>
+            </ol>
+
+            <p>(b) <strong>Best for generalization to "flat white":</strong> Natural language.</p>
+            <ul>
+                <li>A flat white is "steamed microfoam milk + double espresso shot" - can be expressed compositionally in language</li>
+                <li>The low-level policy already knows "steam milk" and "pull espresso shot" from latte training</li>
+                <li>Language allows the high-level to compose known subskills in new ways</li>
+                <li>One-hot would fail (no "flat white" category); goal images would require seeing flat whites</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 2: Training Distribution Mismatch</h4>
+        <p>Consider a hierarchical system for room cleaning with skills: "pick up object", "place in bin", "vacuum floor".</p>
+
+        <p>(a) The "vacuum floor" skill was trained only when the floor is already clear. What problem might arise when deploying the full hierarchical system?</p>
+
+        <p>(b) Propose two solutions to address this problem during training.</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>State Distribution Mismatch:</strong></p>
+            <ul>
+                <li>During deployment, the high-level might command "vacuum floor" when objects are still present (before "pick up" is complete)</li>
+                <li>The low-level policy for "vacuum floor" has never seen states with objects on the floor</li>
+                <li>It might: crash into objects, get confused and fail, or behave unpredictably</li>
+                <li>This is a classic problem where skills were trained from different initial state distributions than they'll encounter in the composed system</li>
+            </ul>
+
+            <p>(b) <strong>Solutions:</strong></p>
+
+            <ol>
+                <li><strong>Joint fine-tuning:</strong>
+                    <ul>
+                        <li>After pre-training skills separately, run the full hierarchical system</li>
+                        <li>Collect data where skills are commanded from actual states the high-level produces</li>
+                        <li>Fine-tune low-level policies on this "realistic" distribution</li>
+                    </ul>
+                </li>
+
+                <li><strong>Train from diverse initial states:</strong>
+                    <ul>
+                        <li>When training "vacuum floor," start from various states (clear floor, partially cluttered, etc.)</li>
+                        <li>Include states reachable from other skills' terminations</li>
+                        <li>Ensures robustness to the state distribution that will actually be encountered</li>
+                    </ul>
+                </li>
+
+                <li><strong>DAgger-style adaptation:</strong>
+                    <ul>
+                        <li>Deploy system with human monitoring</li>
+                        <li>When skill fails due to unexpected state, collect corrective demonstration</li>
+                        <li>Retrain skill policy on aggregate data</li>
+                    </ul>
+                </li>
+            </ol>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 3: Goal Transition Timing</h4>
+        <p>A robot uses hierarchy with goals re-queried every \(n=50\) timesteps at 50Hz control (1 second intervals).</p>
+
+        <p>(a) The "open drawer" skill typically completes in 30 timesteps. What happens during the remaining 20 timesteps if no transition occurs?</p>
+
+        <p>(b) If we switch to completion-based transitions, describe a failure mode where the robot gets stuck.</p>
+
+        <p>(c) Design a hybrid approach that mitigates both issues.</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Fixed-frequency problem:</strong></p>
+            <ul>
+                <li>After completing "open drawer" at timestep 30, the robot still receives goal "open drawer" for 20 more timesteps</li>
+                <li>The low-level policy will continue trying to open an already-open drawer</li>
+                <li>Possible outcomes: no action (already satisfied), oscillating motions, or wasted time waiting</li>
+                <li>The overall task is delayed by up to 20 timesteps (0.4 seconds) per subtask</li>
+            </ul>
+
+            <p>(b) <strong>Completion-based failure mode:</strong></p>
+            <ul>
+                <li>Suppose the success classifier has 5% false negative rate (says "not done" when actually done)</li>
+                <li>Robot opens drawer successfully, but classifier says "not done"</li>
+                <li>Low-level policy continues with goal "open drawer" on already-open drawer</li>
+                <li>Situation is stable - classifier keeps saying "not done" because state doesn't change</li>
+                <li>Robot is <strong>perpetually stuck</strong> - will never transition to next goal</li>
+            </ul>
+
+            <p>(c) <strong>Hybrid approach:</strong></p>
+            <ol>
+                <li>Use completion-based transitions as primary mechanism</li>
+                <li>Add <strong>timeout fallback:</strong> If no completion after \(n_{max}\) steps, force re-query anyway</li>
+                <li>Add <strong>progress check:</strong> If estimated progress hasn't increased for \(n_{stall}\) steps, re-query</li>
+                <li><strong>Confidence threshold:</strong> Only transition on completion if classifier confidence > 90%</li>
+            </ol>
+
+            <p>This prevents perpetual stuck states while still gaining efficiency when completion is reliably detected.</p>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 4: Hindsight Relabeling for Hierarchical RL</h4>
+        <p>In hierarchical RL with state-based goals, the high-level policy outputs target states \(g\) and the low-level policy receives reward for reaching \(g\).</p>
+
+        <p>(a) Explain how hindsight relabeling works at the <strong>low level</strong> (standard HER).</p>
+
+        <p>(b) Explain how hindsight relabeling can be applied at the <strong>high level</strong>. What is being relabeled and why is this useful?</p>
+
+        <p>(c) What challenges arise when applying hindsight relabeling to hierarchical systems?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Low-Level HER:</strong></p>
+            <ul>
+                <li>Trajectory: LL policy commanded to reach \(g\), actually reached state \(s'\)</li>
+                <li>Standard: Transition \((s, a, r=0, s')\) with failed goal \(g\)</li>
+                <li>Hindsight: Also store \((s, a, r=1, s')\) with relabeled goal \(g' = s'\)</li>
+                <li>The low-level learns "if I had been trying to reach \(s'\), I would have succeeded"</li>
+                <li>Provides positive reward signal even when original goal was missed</li>
+            </ul>
+
+            <p>(b) <strong>High-Level Hindsight Relabeling:</strong></p>
+            <ul>
+                <li>High-level policy outputs goal \(g\) (a target state for LL to reach)</li>
+                <li>Low-level policy actually reaches \(s' \neq g\)</li>
+                <li>Relabel the high-level "action" as \(g' = s'\) instead of \(g\)</li>
+                <li>Now high-level trajectory becomes: state \(s\), action \(g' = s'\), reached \(s'\)</li>
+                <li><strong>Useful because:</strong> High-level learns "from state \(s\), outputting goal \(s'\) leads to reaching \(s'\)" - learns what goals are actually achievable from given states</li>
+            </ul>
+
+            <p>(c) <strong>Challenges:</strong></p>
+            <ol>
+                <li><strong>Non-stationarity:</strong> As low-level policy improves, the achievable goals change. High-level relabeled data becomes stale.</li>
+                <li><strong>Goal semantics:</strong> If goals have semantics (language, not just states), relabeling is harder - what language describes \(s'\)?</li>
+                <li><strong>Temporal alignment:</strong> High-level operates at different frequency - which low-level outcomes correspond to which high-level actions?</li>
+                <li><strong>Credit assignment:</strong> If low-level fails due to its limitations vs. bad high-level goal, the relabeling doesn't distinguish these.</li>
+            </ol>
+        </div>
+    </div>
+
+    <h2 id="takeaways">7. Key Takeaways</h2>
+
+    <div class="key-takeaway">
+        <h4>Why Hierarchy</h4>
+        <ul>
+            <li><strong>Long-horizon tasks are hard</strong> because of large state spaces, compounding errors, and getting stuck</li>
+            <li><strong>Hierarchy decomposes</strong> hard tasks into easier subtasks</li>
+            <li><strong>Benefits:</strong> Intermediate supervision, knowledge sharing, structured exploration, computational efficiency</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Design Choices</h4>
+        <ul>
+            <li><strong>Goal representation:</strong> Domain-specific; should be expressive, structured, appropriately abstract</li>
+            <li><strong>Common choices:</strong> Language (most popular), images, GPS/states</li>
+            <li><strong>Supervision:</strong> LL learns subtasks, HL learns long-horizon task. Must adapt to each other's distribution.</li>
+            <li><strong>Transitions:</strong> Fixed frequency preferred over completion-based due to failure mode severity</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Practical Insights</h4>
+        <ul>
+            <li><strong>LLMs make good high-level policies</strong> but still need adaptation to low-level capabilities</li>
+            <li><strong>DAgger works in language space</strong> - can correct high-level with language interventions</li>
+            <li><strong>End-to-end training with latent goals = flat policy</strong> - hierarchy needs explicit structure to help</li>
+            <li><strong>Hierarchy is widely used:</strong> Recent state-of-the-art robot systems (Physical Intelligence, NVIDIA, Google) all use hierarchical architectures</li>
+        </ul>
+    </div>
+
+    <h2 id="interview">8. Interview Questions</h2>
+
+    <div class="interview-question">
+        <h4>Q1: What are the benefits of hierarchical policies compared to flat policies?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p>Hierarchical policies offer several advantages for long-horizon tasks:</p>
+        <ol>
+            <li><strong>Intermediate supervision:</strong> Low-level policies get rewards for completing subtasks, providing denser learning signal than sparse task-completion rewards</li>
+            <li><strong>Knowledge sharing:</strong> Multi-task low-level policy shares parameters across similar subtasks, improving sample efficiency</li>
+            <li><strong>Structured exploration (for RL):</strong> Exploring in goal/skill space is more tractable than primitive action space</li>
+            <li><strong>Computational efficiency:</strong> Expensive reasoning runs at low frequency; fast execution runs at high frequency</li>
+        </ol>
+        <p>However, hierarchy isn't free - it requires careful design of goal representations and training to ensure levels are adapted to each other.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q2: How do you choose a goal representation for hierarchical policies?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p>Good goal representations should be:</p>
+        <ol>
+            <li><strong>Expressive:</strong> Able to specify the range of subtasks needed for the domain</li>
+            <li><strong>Structured:</strong> Similar goals should have similar representations for generalization</li>
+            <li><strong>Appropriate abstraction:</strong> Not too low-level (defeats hierarchy purpose) or too high-level (hard for LL policy)</li>
+        </ol>
+        <p>Common choices:</p>
+        <ul>
+            <li><strong>Language:</strong> Most popular, very expressive, semantic structure, works well with LLM high-level policies</li>
+            <li><strong>Goal images:</strong> Good for manipulation, no annotations needed, can use video for training</li>
+            <li><strong>State vectors:</strong> Good for navigation, enable hindsight relabeling, continuous and structured</li>
+        </ul>
+        <p>Choice depends on domain - language for semantic tasks, coordinates for navigation, images for novel object manipulation.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q3: What is the chicken-and-egg problem in hierarchical RL, and how do you address it?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>The problem:</strong></p>
+        <ul>
+            <li>Low-level policy should work for goals the high-level will output... but HL isn't trained yet</li>
+            <li>High-level should account for LL capabilities... but LL isn't trained yet</li>
+        </ul>
+        <p><strong>Solutions:</strong></p>
+        <ol>
+            <li><strong>Pre-train then adapt:</strong> Train separately first, then fine-tune jointly on full task</li>
+            <li><strong>Train LL on broad distribution:</strong> Cover diverse states/goals so LL is robust to whatever HL produces</li>
+            <li><strong>Use pre-trained components:</strong> LLMs as HL policies already have general planning capability</li>
+            <li><strong>DAgger-style adaptation:</strong> Run full system, correct errors, retrain</li>
+        </ol>
+        <p><strong>Key insight:</strong> At minimum, one level must be adapted to the other. Ideally, both are jointly fine-tuned on the actual task distribution.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q4: Why is fixed-frequency goal transition often preferred over completion-based?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>The core issue is failure mode severity:</strong></p>
+
+        <p><strong>Completion-based errors:</strong></p>
+        <ul>
+            <li>If success classifier has false negatives (says "not done" when done)</li>
+            <li>Agent stays stuck on completed goal forever</li>
+            <li>State doesn't change → classifier keeps saying "not done" → perpetual loop</li>
+            <li><strong>Fatal:</strong> No recovery without external intervention</li>
+        </ul>
+
+        <p><strong>Fixed-frequency errors:</strong></p>
+        <ul>
+            <li>High-level might output wrong goal</li>
+            <li>Low-level takes wrong actions for \(n\) steps</li>
+            <li>After \(n\) steps, re-query gives chance to correct</li>
+            <li><strong>Recoverable:</strong> System can self-correct at next re-query</li>
+        </ul>
+
+        <p><strong>Practical choice:</strong> Use fixed frequency with reasonably small \(n\). Accept some computational overhead and transition delay to avoid getting perpetually stuck.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q5: How does DAgger work for hierarchical imitation learning with language goals?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>Setup:</strong> High-level outputs language, low-level executes actions based on language + observations.</p>
+
+        <p><strong>DAgger for High-Level Policy:</strong></p>
+        <ol>
+            <li>Freeze the low-level policy</li>
+            <li>Run the full hierarchical system on tasks</li>
+            <li>Human provides <strong>language corrections</strong> when mistakes occur (typed or spoken)</li>
+            <li>Language overrides high-level policy output</li>
+            <li>Collect dataset of (state, corrective_language) pairs</li>
+            <li>Fine-tune high-level policy to predict corrective language from states</li>
+        </ol>
+
+        <p><strong>Key insight:</strong> High-level DAgger operates in language space, not action space. Corrections are natural language instructions, making it easy for humans to provide supervision.</p>
+
+        <p><strong>Result:</strong> High-level learns to anticipate and compensate for low-level deficiencies. If LL struggles with certain commands, HL learns to issue preparatory or corrective commands first.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q6: How do recent robotic systems use hierarchy?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p>Hierarchy is widespread in state-of-the-art robot systems (2024-2025):</p>
+
+        <p><strong>Architecture pattern:</strong></p>
+        <ul>
+            <li>High-level: Often a VLM (Vision-Language Model) or LLM that reasons about task structure</li>
+            <li>Low-level: Action prediction network (often diffusion-based) that executes motor commands</li>
+            <li>Goals: Usually natural language, sometimes augmented with images or waypoints</li>
+        </ul>
+
+        <p><strong>Examples:</strong></p>
+        <ul>
+            <li><strong>Physical Intelligence (π0.5):</strong> LLM for planning, diffusion policy for actions</li>
+            <li><strong>NVIDIA GR00T:</strong> Hierarchical transformer architecture</li>
+            <li><strong>Google Gemini Robotics:</strong> VLM generates subgoals, policy executes</li>
+        </ul>
+
+        <p><strong>Why now?</strong> Powerful pre-trained LLMs/VLMs serve as excellent high-level policies out of the box. They can decompose tasks, reason about ordering, and handle novel situations. The remaining challenge is adapting them to specific robot capabilities.</p>
+    </div>
+
+    <div class="nav-links">
+        <a href="lecture_14_exploration.html">&larr; Previous: Exploration</a>
+        <a href="lecture_16_autonomy.html">Next: Autonomy &rarr;</a>
+    </div>
+
+    <footer style="text-align: center; margin-top: 40px; padding: 20px; border-top: 1px solid #ddd;">
+        <p>CS224R Deep Reinforcement Learning - Stanford University</p>
+        <p>Tutorial created for educational purposes</p>
+    </footer>
+</body>
+</html>

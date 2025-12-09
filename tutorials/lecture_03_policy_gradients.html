@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 3: Policy Gradients - CS224R Deep Reinforcement Learning</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1 {
+            color: #8B0000;
+            border-bottom: 3px solid #8B0000;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            color: #2c3e50;
+            margin-top: 40px;
+            border-left: 4px solid #8B0000;
+            padding-left: 15px;
+        }
+        h3 {
+            color: #34495e;
+            margin-top: 30px;
+        }
+        h4 {
+            color: #555;
+            margin-top: 25px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 4px solid #f1c40f;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 4px solid #1abc9c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .algorithm-box {
+            background-color: #f4f6f9;
+            border: 2px solid #8B0000;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .algorithm-box h4 {
+            color: #8B0000;
+            margin-top: 0;
+        }
+        .example {
+            background-color: #fff;
+            border: 1px solid #ddd;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .derivation {
+            background-color: #f0f0f5;
+            border: 1px solid #9b59b6;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .derivation h4 {
+            color: #9b59b6;
+            margin-top: 0;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background-color: white;
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background-color: #8B0000;
+            color: white;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        code {
+            background-color: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .code-block {
+            background-color: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            margin: 15px 0;
+        }
+        .pros-cons {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .pros, .cons {
+            flex: 1;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        .pros {
+            background-color: #e8f8f5;
+            border: 1px solid #1abc9c;
+        }
+        .cons {
+            background-color: #fdedec;
+            border: 1px solid #e74c3c;
+        }
+        ul, ol {
+            margin: 10px 0;
+            padding-left: 25px;
+        }
+        li {
+            margin: 8px 0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .nav-links a {
+            color: #8B0000;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>Lecture 3: Policy Gradients</h1>
+
+    <div class="nav-links">
+        <a href="lecture_02_imitation_learning.html">&larr; Previous: Imitation Learning</a>
+        <a href="lecture_04_actor_critic.html">Next: Actor-Critic Methods &rarr;</a>
+    </div>
+
+    <h2>1. The Online RL Framework</h2>
+
+    <p>Policy gradients represent our first <strong>online reinforcement learning algorithm</strong>. Unlike imitation learning which uses a fixed dataset, online RL iteratively collects new data and improves the policy.</p>
+
+    <div class="algorithm-box">
+        <h4>Online RL Loop</h4>
+        <ol>
+            <li><strong>Initialize policy</strong> \(\pi_\theta\) (randomly, with imitation learning, or with heuristics)</li>
+            <li><strong>For each iteration:</strong>
+                <ul>
+                    <li>Run policy to collect batch of trajectories</li>
+                    <li>Improve policy using batch of data</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <div class="definition">
+        <strong>On-Policy vs Off-Policy:</strong>
+        <ul>
+            <li><strong>On-policy:</strong> Update uses only data from the current policy \(\pi_\theta\)</li>
+            <li><strong>Off-policy:</strong> Update can reuse data from other, past policies</li>
+        </ul>
+    </div>
+
+    <h3>1.1 The RL Objective</h3>
+
+    <p>Recall the reinforcement learning objective:</p>
+    \[
+    J(\theta) = \mathbb{E}_{\tau \sim p_\theta(\tau)}\left[\sum_{t=1}^{T} r(s_t, a_t)\right] = \mathbb{E}_{\tau \sim p_\theta(\tau)}[r(\tau)]
+    \]
+
+    <p>where \(r(\tau) = \sum_{t=1}^T r(s_t, a_t)\) is the total trajectory reward, and:</p>
+    \[
+    p_\theta(\tau) = p(s_1) \prod_{t=1}^{T} \pi_\theta(a_t|s_t) \cdot p(s_{t+1}|s_t, a_t)
+    \]
+
+    <div class="intuition">
+        <strong>Goal:</strong> Find policy parameters \(\theta\) that maximize expected cumulative reward. We'll use gradient ascent:
+        \[
+        \theta \leftarrow \theta + \alpha \nabla_\theta J(\theta)
+        \]
+    </div>
+
+    <h2>2. Deriving the Policy Gradient</h2>
+
+    <h3>2.1 The Challenge</h3>
+
+    <p>The gradient \(\nabla_\theta J(\theta)\) is difficult to compute directly because:</p>
+    <ul>
+        <li>\(\theta\) influences which trajectories are sampled</li>
+        <li>We can't differentiate through the sampling process</li>
+        <li>The dynamics \(p(s_{t+1}|s_t, a_t)\) are unknown</li>
+    </ul>
+
+    <h3>2.2 The Log-Derivative Trick</h3>
+
+    <div class="derivation">
+        <h4>Step-by-Step Derivation</h4>
+
+        <p><strong>Step 1:</strong> Write expectation as integral</p>
+        \[
+        J(\theta) = \mathbb{E}_{\tau \sim p_\theta(\tau)}[r(\tau)] = \int p_\theta(\tau) r(\tau) \, d\tau
+        \]
+
+        <p><strong>Step 2:</strong> Take gradient (bring inside integral since integration is linear)</p>
+        \[
+        \nabla_\theta J(\theta) = \int \nabla_\theta p_\theta(\tau) \cdot r(\tau) \, d\tau
+        \]
+
+        <p><strong>Step 3:</strong> Apply the log-derivative trick</p>
+        <p>Key identity: \(\nabla_\theta p_\theta(\tau) = p_\theta(\tau) \cdot \nabla_\theta \log p_\theta(\tau)\)</p>
+        <p><em>Proof:</em> \(\nabla_\theta \log p_\theta(\tau) = \frac{\nabla_\theta p_\theta(\tau)}{p_\theta(\tau)}\), so \(p_\theta(\tau) \cdot \nabla_\theta \log p_\theta(\tau) = \nabla_\theta p_\theta(\tau)\)</p>
+
+        <p><strong>Step 4:</strong> Substitute back</p>
+        \[
+        \nabla_\theta J(\theta) = \int p_\theta(\tau) \cdot \nabla_\theta \log p_\theta(\tau) \cdot r(\tau) \, d\tau = \mathbb{E}_{\tau \sim p_\theta(\tau)}\left[\nabla_\theta \log p_\theta(\tau) \cdot r(\tau)\right]
+        \]
+    </div>
+
+    <h3>2.3 Simplifying \(\nabla_\theta \log p_\theta(\tau)\)</h3>
+
+    <p>Starting with:</p>
+    \[
+    p_\theta(\tau) = p(s_1) \prod_{t=1}^{T} \pi_\theta(a_t|s_t) \cdot p(s_{t+1}|s_t, a_t)
+    \]
+
+    <p>Take the log:</p>
+    \[
+    \log p_\theta(\tau) = \log p(s_1) + \sum_{t=1}^{T} \log \pi_\theta(a_t|s_t) + \sum_{t=1}^{T} \log p(s_{t+1}|s_t, a_t)
+    \]
+
+    <p>Take gradient with respect to \(\theta\):</p>
+    \[
+    \nabla_\theta \log p_\theta(\tau) = \sum_{t=1}^{T} \nabla_\theta \log \pi_\theta(a_t|s_t)
+    \]
+
+    <div class="key-takeaway">
+        <strong>Key Insight:</strong> The initial state distribution and dynamics don't depend on \(\theta\), so they disappear! We only need to differentiate through the policy.
+    </div>
+
+    <h3>2.4 The REINFORCE Policy Gradient</h3>
+
+    <div class="definition">
+        <strong>Policy Gradient Theorem (REINFORCE):</strong>
+        \[
+        \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta(\tau)}\left[\left(\sum_{t=1}^{T} \nabla_\theta \log \pi_\theta(a_t|s_t)\right) \cdot r(\tau)\right]
+        \]
+
+        <strong>Monte Carlo Estimate:</strong>
+        \[
+        \nabla_\theta J(\theta) \approx \frac{1}{N} \sum_{i=1}^{N} \left(\sum_{t=1}^{T} \nabla_\theta \log \pi_\theta(a_{i,t}|s_{i,t})\right) \cdot r(\tau_i)
+        \]
+    </div>
+
+    <div class="algorithm-box">
+        <h4>Algorithm: REINFORCE (Vanilla Policy Gradient)</h4>
+        <ol>
+            <li>Sample \(N\) trajectories \(\{\tau_i\}_{i=1}^N\) from current policy \(\pi_\theta\)</li>
+            <li>Compute returns: \(r(\tau_i) = \sum_{t=1}^T r(s_{i,t}, a_{i,t})\)</li>
+            <li>Estimate gradient:
+            \[
+            \hat{g} = \frac{1}{N} \sum_{i=1}^{N} \left(\sum_{t=1}^{T} \nabla_\theta \log \pi_\theta(a_{i,t}|s_{i,t})\right) \cdot r(\tau_i)
+            \]
+            </li>
+            <li>Update: \(\theta \leftarrow \theta + \alpha \hat{g}\)</li>
+            <li>Repeat from step 1</li>
+        </ol>
+    </div>
+
+    <h2>3. Understanding the Gradient Intuitively</h2>
+
+    <h3>3.1 Connection to Imitation Learning</h3>
+
+    <p>Compare the policy gradient to the imitation learning gradient:</p>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Method</th>
+            <th>Gradient</th>
+        </tr>
+        <tr>
+            <td>Imitation Learning</td>
+            <td>\(\nabla_\theta J_{BC} \approx \frac{1}{N}\sum_{i=1}^N \sum_{t=1}^T \nabla_\theta \log \pi_\theta(a_{i,t}|s_{i,t})\)</td>
+        </tr>
+        <tr>
+            <td>Policy Gradient</td>
+            <td>\(\nabla_\theta J \approx \frac{1}{N}\sum_{i=1}^N \left(\sum_{t=1}^T \nabla_\theta \log \pi_\theta(a_{i,t}|s_{i,t})\right) \cdot r(\tau_i)\)</td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <strong>Intuition:</strong> Policy gradient = Imitation learning gradient, but <strong>weighted by reward</strong>.
+        <ul>
+            <li>High reward trajectories: increase likelihood of those actions</li>
+            <li>Negative reward trajectories: decrease likelihood of those actions</li>
+        </ul>
+        <p><strong>In short: Do more of the good stuff, less of the bad stuff.</strong></p>
+    </div>
+
+    <h3>3.2 Visual Interpretation</h3>
+
+    <p>Consider the distribution over trajectories:</p>
+    <ul>
+        <li>Policy gradient <strong>increases probability mass</strong> on high-reward regions</li>
+        <li>Policy gradient <strong>decreases probability mass</strong> on low-reward regions</li>
+        <li>Net effect: distribution shifts toward better outcomes</li>
+    </ul>
+
+    <h2>4. Reducing Variance: Causality</h2>
+
+    <h3>4.1 The Problem</h3>
+
+    <p>The basic REINFORCE gradient uses the <em>entire trajectory reward</em> to weight each action's gradient. But actions at time \(t\) can't affect rewards at time \(t' < t\)!</p>
+
+    <div class="example">
+        <strong>Example: Humanoid Walking</strong>
+        <p>Trajectory: Take large step backwards → Take small step forwards</p>
+        <p>With basic REINFORCE: Even the "small step forwards" gets a <em>negative</em> gradient because total trajectory reward is negative.</p>
+        <p>This is wasteful — we should learn that stepping forward is good!</p>
+    </div>
+
+    <h3>4.2 Reward-to-Go</h3>
+
+    <p>Replace total trajectory reward with <strong>reward-to-go</strong> (future rewards only):</p>
+
+    <div class="definition">
+        <strong>Policy Gradient with Causality:</strong>
+        \[
+        \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta(\tau)}\left[\sum_{t=1}^{T} \nabla_\theta \log \pi_\theta(a_t|s_t) \cdot \underbrace{\sum_{t'=t}^{T} r(s_{t'}, a_{t'})}_{\text{reward-to-go}}\right]
+        \]
+    </div>
+
+    <div class="intuition">
+        <strong>Why This Works:</strong>
+        <ul>
+            <li>Actions at time \(t\) can only influence states \(s_{t+1}, s_{t+2}, \ldots\)</li>
+            <li>Past rewards are independent of current action</li>
+            <li>Using only future rewards gives same expected gradient but <strong>lower variance</strong></li>
+        </ul>
+    </div>
+
+    <h2>5. Reducing Variance: Baselines</h2>
+
+    <h3>5.1 The Problem with Reward Scale</h3>
+
+    <div class="example">
+        <strong>Example: All Positive Rewards</strong>
+        <p>Trajectories: Falls forward (reward=1), Stumbles forward (reward=2), Walks forward (reward=5), Runs forward (reward=10)</p>
+        <p>Problem: All rewards are positive, so we increase likelihood of ALL actions — even falling forward!</p>
+    </div>
+
+    <h3>5.2 Subtracting a Baseline</h3>
+
+    <p>Solution: Subtract a baseline \(b\) from the rewards:</p>
+    \[
+    \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta(\tau)}\left[\nabla_\theta \log p_\theta(\tau) \cdot (r(\tau) - b)\right]
+    \]
+
+    <div class="derivation">
+        <h4>Why Baselines Don't Introduce Bias</h4>
+        <p>Show that \(\mathbb{E}_{\tau \sim p_\theta}\left[\nabla_\theta \log p_\theta(\tau) \cdot b\right] = 0\):</p>
+
+        \begin{align}
+        \mathbb{E}_{\tau}\left[\nabla_\theta \log p_\theta(\tau) \cdot b\right] &= \int p_\theta(\tau) \nabla_\theta \log p_\theta(\tau) \cdot b \, d\tau \\
+        &= \int \nabla_\theta p_\theta(\tau) \cdot b \, d\tau \quad \text{(log trick in reverse)} \\
+        &= b \cdot \nabla_\theta \int p_\theta(\tau) \, d\tau \\
+        &= b \cdot \nabla_\theta 1 = 0
+        \end{align}
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Key Result:</strong> Subtracting any constant baseline \(b\) does not change the expected gradient, but can significantly reduce variance.
+        <ul>
+            <li><strong>Common choice:</strong> \(b = \bar{r} = \frac{1}{N}\sum_{i=1}^N r(\tau_i)\) (average reward)</li>
+            <li>Above-average trajectories → positive gradient</li>
+            <li>Below-average trajectories → negative gradient</li>
+        </ul>
+    </div>
+
+    <h3>5.3 Full Policy Gradient with Both Improvements</h3>
+
+    <div class="definition">
+        <strong>Improved Policy Gradient:</strong>
+        \[
+        \nabla_\theta J(\theta) \approx \frac{1}{N} \sum_{i=1}^{N} \sum_{t=1}^{T} \nabla_\theta \log \pi_\theta(a_{i,t}|s_{i,t}) \cdot \left(\sum_{t'=t}^{T} r(s_{i,t'}, a_{i,t'}) - b\right)
+        \]
+    </div>
+
+    <h2>6. Implementation: Surrogate Objective</h2>
+
+    <p>Computing gradients term-by-term requires \(N \times T\) backward passes. Instead, we define a <strong>surrogate objective</strong> whose gradient equals the policy gradient:</p>
+
+    <div class="definition">
+        <strong>Surrogate Objective:</strong>
+        \[
+        \tilde{J}(\theta) = \frac{1}{N} \sum_{i=1}^{N} \sum_{t=1}^{T} \log \pi_\theta(a_{i,t}|s_{i,t}) \cdot \left(\sum_{t'=t}^{T} r(s_{i,t'}, a_{i,t'}) - b\right)
+        \]
+
+        <p>This is <strong>weighted maximum likelihood</strong> — same as cross-entropy loss for discrete actions or negative log-likelihood for Gaussian actions, weighted by advantages.</p>
+    </div>
+
+    <div class="code-block">
+<pre># Pseudocode for Policy Gradient Implementation
+def policy_gradient_update(policy, trajectories):
+    # Compute rewards-to-go
+    returns = []
+    for traj in trajectories:
+        G = 0
+        traj_returns = []
+        for r in reversed(traj.rewards):
+            G = r + G
+            traj_returns.insert(0, G)
+        returns.extend(traj_returns)
+
+    # Compute baseline (average return)
+    baseline = mean(returns)
+    advantages = [r - baseline for r in returns]
+
+    # Compute surrogate loss
+    log_probs = policy.log_prob(states, actions)
+    loss = -mean(log_probs * advantages)  # negative for gradient ascent
+
+    # Backpropagate and update
+    loss.backward()
+    optimizer.step()</pre>
+    </div>
+
+    <h2>7. Off-Policy Policy Gradients: Importance Sampling</h2>
+
+    <h3>7.1 The On-Policy Problem</h3>
+
+    <div class="warning">
+        <strong>Problem:</strong> Vanilla policy gradient is <strong>on-policy</strong> — after each gradient step, we must recollect data from the new policy \(\pi_\theta\). This is extremely sample-inefficient!
+    </div>
+
+    <h3>7.2 Importance Sampling</h3>
+
+    <p>What if we have samples from an old policy \(\pi_{\bar{\theta}}\) but want to estimate the gradient for current policy \(\pi_\theta\)?</p>
+
+    <div class="definition">
+        <strong>Importance Sampling:</strong>
+        <p>To estimate \(\mathbb{E}_{x \sim p}[f(x)]\) using samples from \(q(x)\):</p>
+        \[
+        \mathbb{E}_{x \sim p}[f(x)] = \mathbb{E}_{x \sim q}\left[\frac{p(x)}{q(x)} f(x)\right]
+        \]
+        <p>The ratio \(\frac{p(x)}{q(x)}\) is the <strong>importance weight</strong>.</p>
+    </div>
+
+    <h3>7.3 Applying to Policy Gradients</h3>
+
+    <p>Using old policy \(\pi_{\bar{\theta}}\) (with samples) to estimate gradient for new policy \(\pi_\theta\):</p>
+
+    \[
+    \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_{\bar{\theta}}(\tau)}\left[\frac{p_\theta(\tau)}{p_{\bar{\theta}}(\tau)} \nabla_\theta \log p_\theta(\tau) \cdot r(\tau)\right]
+    \]
+
+    <p>The trajectory importance weight is:</p>
+    \[
+    \frac{p_\theta(\tau)}{p_{\bar{\theta}}(\tau)} = \prod_{t=1}^{T} \frac{\pi_\theta(a_t|s_t)}{\pi_{\bar{\theta}}(a_t|s_t)}
+    \]
+
+    <div class="warning">
+        <strong>Problem:</strong> Product of T ratios can become extremely large or small for long trajectories (exploding/vanishing weights).
+    </div>
+
+    <h3>7.4 Per-Timestep Approximation</h3>
+
+    <p>Common practical approximation — use per-timestep importance weights:</p>
+
+    <div class="definition">
+        <strong>Off-Policy Policy Gradient (Practical Form):</strong>
+        \[
+        \nabla_\theta J(\theta) \approx \frac{1}{N} \sum_{i=1}^{N} \sum_{t=1}^{T} \frac{\pi_\theta(a_{i,t}|s_{i,t})}{\pi_{\bar{\theta}}(a_{i,t}|s_{i,t})} \nabla_\theta \log \pi_\theta(a_{i,t}|s_{i,t}) \cdot \left(\sum_{t'=t}^{T} r(s_{i,t'}, a_{i,t'}) - b\right)
+        \]
+
+        <p>Note: The state distribution ratio \(\frac{p_\theta(s)}{p_{\bar{\theta}}(s)}\) is often approximated as 1 (biased but practical).</p>
+    </div>
+
+    <div class="algorithm-box">
+        <h4>Algorithm: Off-Policy Policy Gradient</h4>
+        <ol>
+            <li>Sample N trajectories from policy \(\pi_{\bar{\theta}}\)</li>
+            <li><strong>For k gradient steps:</strong>
+                <ul>
+                    <li>Compute importance weights \(\frac{\pi_\theta(a|s)}{\pi_{\bar{\theta}}(a|s)}\)</li>
+                    <li>Estimate gradient with importance-weighted samples</li>
+                    <li>Update: \(\theta \leftarrow \theta + \alpha \hat{g}\)</li>
+                </ul>
+            </li>
+            <li>Set \(\bar{\theta} \leftarrow \theta\), repeat from step 1</li>
+        </ol>
+    </div>
+
+    <h2>8. Summary and Comparison</h2>
+
+    <div class="key-takeaway">
+        <h3>Policy Gradient Summary</h3>
+        <ul>
+            <li><strong>Core idea:</strong> Estimate gradient of expected reward using the log-derivative trick</li>
+            <li><strong>Intuition:</strong> Increase likelihood of high-reward actions, decrease for low-reward</li>
+            <li><strong>Causality:</strong> Use reward-to-go instead of total trajectory reward</li>
+            <li><strong>Baselines:</strong> Subtract average reward to reduce variance without bias</li>
+            <li><strong>Off-policy:</strong> Use importance sampling to reuse old data</li>
+            <li><strong>Limitations:</strong> High variance, works best with dense rewards and large batches</li>
+        </ul>
+    </div>
+
+    <div class="pros-cons">
+        <div class="pros">
+            <h4>Advantages</h4>
+            <ul>
+                <li>Works with any differentiable policy</li>
+                <li>Can handle continuous actions naturally</li>
+                <li>Directly optimizes the RL objective</li>
+                <li>No need to know dynamics model</li>
+                <li>Can improve beyond expert (vs IL)</li>
+            </ul>
+        </div>
+        <div class="cons">
+            <h4>Disadvantages</h4>
+            <ul>
+                <li>High variance gradient estimates</li>
+                <li>Sample inefficient (need many rollouts)</li>
+                <li>Sensitive to hyperparameters</li>
+                <li>Struggles with sparse rewards</li>
+                <li>On-policy (vanilla) is very wasteful</li>
+            </ul>
+        </div>
+    </div>
+
+    <h2>9. Homework Problems</h2>
+
+    <h3>Problem 1: Log-Derivative Trick</h3>
+    <p><strong>Question:</strong> Prove the log-derivative identity: \(\nabla_\theta p_\theta(x) = p_\theta(x) \nabla_\theta \log p_\theta(x)\)</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p>Start with the right-hand side:</p>
+        \[
+        p_\theta(x) \nabla_\theta \log p_\theta(x)
+        \]
+
+        <p>Apply chain rule to \(\nabla_\theta \log p_\theta(x)\):</p>
+        \[
+        \nabla_\theta \log p_\theta(x) = \frac{1}{p_\theta(x)} \nabla_\theta p_\theta(x)
+        \]
+
+        <p>Substitute back:</p>
+        \[
+        p_\theta(x) \cdot \frac{1}{p_\theta(x)} \nabla_\theta p_\theta(x) = \nabla_\theta p_\theta(x)
+        \]
+
+        <p>Therefore: \(p_\theta(x) \nabla_\theta \log p_\theta(x) = \nabla_\theta p_\theta(x)\) ∎</p>
+    </div>
+
+    <h3>Problem 2: Baseline Unbiasedness</h3>
+    <p><strong>Question:</strong> Show that for any state-dependent baseline \(b(s)\), the policy gradient with baseline is unbiased. That is, prove:</p>
+    \[
+    \mathbb{E}_{s \sim p(s), a \sim \pi_\theta(a|s)}\left[\nabla_\theta \log \pi_\theta(a|s) \cdot b(s)\right] = 0
+    \]
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p>Write out the expectation:</p>
+        \[
+        \mathbb{E}_{s,a}\left[\nabla_\theta \log \pi_\theta(a|s) \cdot b(s)\right] = \sum_s p(s) \sum_a \pi_\theta(a|s) \nabla_\theta \log \pi_\theta(a|s) \cdot b(s)
+        \]
+
+        <p>Factor out \(b(s)\) and \(p(s)\):</p>
+        \[
+        = \sum_s p(s) b(s) \sum_a \pi_\theta(a|s) \nabla_\theta \log \pi_\theta(a|s)
+        \]
+
+        <p>Apply log-derivative trick to inner sum:</p>
+        \[
+        \sum_a \pi_\theta(a|s) \nabla_\theta \log \pi_\theta(a|s) = \sum_a \nabla_\theta \pi_\theta(a|s) = \nabla_\theta \sum_a \pi_\theta(a|s) = \nabla_\theta 1 = 0
+        \]
+
+        <p>Therefore the entire expression equals 0. ∎</p>
+    </div>
+
+    <h3>Problem 3: Optimal Baseline</h3>
+    <p><strong>Question:</strong> For the single-step case, the policy gradient variance with baseline \(b\) is:</p>
+    \[
+    \text{Var} = \mathbb{E}\left[(\nabla_\theta \log \pi_\theta(a|s))^2 (r - b)^2\right]
+    \]
+    <p>Find the optimal baseline \(b^*\) that minimizes variance.</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p>Let \(g = \nabla_\theta \log \pi_\theta(a|s)\). Expand the variance:</p>
+        \[
+        \text{Var} = \mathbb{E}[g^2(r-b)^2] = \mathbb{E}[g^2 r^2] - 2b\mathbb{E}[g^2 r] + b^2\mathbb{E}[g^2]
+        \]
+
+        <p>This is quadratic in \(b\). Take derivative and set to zero:</p>
+        \[
+        \frac{d\text{Var}}{db} = -2\mathbb{E}[g^2 r] + 2b\mathbb{E}[g^2] = 0
+        \]
+
+        <p>Solve for \(b^*\):</p>
+        \[
+        b^* = \frac{\mathbb{E}[g^2 r]}{\mathbb{E}[g^2]} = \frac{\mathbb{E}[(\nabla_\theta \log \pi_\theta)^2 \cdot r]}{\mathbb{E}[(\nabla_\theta \log \pi_\theta)^2]}
+        \]
+
+        <p>This is the <strong>reward weighted by gradient magnitude</strong>, not simply average reward. However, average reward \(\mathbb{E}[r]\) is a close and simpler approximation. ∎</p>
+    </div>
+
+    <h3>Problem 4: Importance Sampling Variance</h3>
+    <p><strong>Question:</strong> Explain why importance sampling weights \(\prod_{t=1}^T \frac{\pi_\theta(a_t|s_t)}{\pi_{\bar{\theta}}(a_t|s_t)}\) can cause problems for long trajectories, and propose a solution.</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p><strong>Problem Analysis:</strong></p>
+        <p>For trajectory of length T, the importance weight is:</p>
+        \[
+        w = \prod_{t=1}^{T} \frac{\pi_\theta(a_t|s_t)}{\pi_{\bar{\theta}}(a_t|s_t)}
+        \]
+
+        <p>If each ratio has expected value around 1 but variance \(\sigma^2\), the product has:</p>
+        <ul>
+            <li>If ratios > 1 on average: \(w\) grows exponentially with T</li>
+            <li>If ratios < 1 on average: \(w\) shrinks exponentially to 0</li>
+            <li>Variance of \(w\) grows exponentially even if mean is 1</li>
+        </ul>
+
+        <p><strong>Solutions:</strong></p>
+        <ol>
+            <li><strong>Per-timestep weighting:</strong> Use \(\frac{\pi_\theta(a_t|s_t)}{\pi_{\bar{\theta}}(a_t|s_t)}\) instead of full product</li>
+            <li><strong>Truncated importance sampling:</strong> Clip weights to \([1/c, c]\) for some constant \(c\)</li>
+            <li><strong>Self-normalized importance sampling:</strong> Divide weights by their sum</li>
+            <li><strong>Limit policy divergence:</strong> Keep \(\pi_\theta\) close to \(\pi_{\bar{\theta}}\) using KL constraints (leads to PPO)</li>
+        </ol>
+        ∎
+    </div>
+
+    <h2>10. Interview Questions</h2>
+
+    <h3>Q1: What is the key insight behind the REINFORCE algorithm?</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p>REINFORCE uses the <strong>log-derivative trick</strong> to convert the gradient of an expectation (which we can't compute directly) into an expectation of gradients (which we can estimate with samples).</p>
+
+        <p>Key steps:</p>
+        <ol>
+            <li>\(\nabla_\theta \mathbb{E}_{p_\theta}[r] = \nabla_\theta \int p_\theta(\tau) r(\tau) d\tau\)</li>
+            <li>Can't differentiate through sampling, but can use identity \(\nabla p = p \nabla \log p\)</li>
+            <li>Result: \(\mathbb{E}_{p_\theta}[\nabla_\theta \log p_\theta(\tau) \cdot r(\tau)]\)</li>
+            <li>This expectation can be estimated with Monte Carlo samples</li>
+        </ol>
+
+        <p>The intuition: weight the "imitation learning gradient" by how good each trajectory was.</p>
+    </div>
+
+    <h3>Q2: Why do we use baselines in policy gradients, and what's a good choice?</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p><strong>Why baselines:</strong></p>
+        <ul>
+            <li>Policy gradient has high variance because it weights all actions by total trajectory reward</li>
+            <li>If all rewards are positive (or all negative), all actions get pushed in the same direction</li>
+            <li>Baselines create a reference point: better-than-baseline → increase, worse → decrease</li>
+        </ul>
+
+        <p><strong>Key property:</strong> Subtracting any constant baseline does not change the expected gradient (unbiased), but can dramatically reduce variance.</p>
+
+        <p><strong>Common choices:</strong></p>
+        <ul>
+            <li><strong>Average reward:</strong> \(b = \frac{1}{N}\sum_i r(\tau_i)\) — simple, effective</li>
+            <li><strong>Value function:</strong> \(b(s) = V^\pi(s)\) — state-dependent, leads to actor-critic</li>
+            <li><strong>Optimal baseline:</strong> \(b^* = \frac{\mathbb{E}[g^2 r]}{\mathbb{E}[g^2]}\) — minimizes variance but harder to compute</li>
+        </ul>
+    </div>
+
+    <h3>Q3: Explain the difference between on-policy and off-policy learning, and why it matters.</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p><strong>On-policy:</strong> Uses only data from the current policy \(\pi_\theta\)</p>
+        <ul>
+            <li>Example: Vanilla REINFORCE</li>
+            <li>After each parameter update, must discard all data and recollect</li>
+            <li>Very sample inefficient</li>
+        </ul>
+
+        <p><strong>Off-policy:</strong> Can use data from any policy (current or past)</p>
+        <ul>
+            <li>Example: DQN, SAC, off-policy policy gradient with importance sampling</li>
+            <li>Can reuse old data from replay buffer</li>
+            <li>Much more sample efficient</li>
+        </ul>
+
+        <p><strong>Why it matters:</strong></p>
+        <ul>
+            <li>Real-world data collection is expensive (robot time, simulation cost)</li>
+            <li>On-policy methods may need millions of samples</li>
+            <li>Off-policy allows experience replay, better data utilization</li>
+            <li>Trade-off: off-policy can be less stable, requires importance correction</li>
+        </ul>
+    </div>
+
+    <h3>Q4: How does policy gradient compare to Q-learning?</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <table class="comparison-table">
+            <tr>
+                <th>Aspect</th>
+                <th>Policy Gradient</th>
+                <th>Q-Learning</th>
+            </tr>
+            <tr>
+                <td>What's learned</td>
+                <td>Policy \(\pi_\theta(a|s)\) directly</td>
+                <td>Value function \(Q(s,a)\), policy derived</td>
+            </tr>
+            <tr>
+                <td>Action space</td>
+                <td>Continuous or discrete</td>
+                <td>Traditionally discrete (continuous harder)</td>
+            </tr>
+            <tr>
+                <td>On/Off-policy</td>
+                <td>On-policy (vanilla), can be off-policy with IS</td>
+                <td>Off-policy</td>
+            </tr>
+            <tr>
+                <td>Stochastic policy</td>
+                <td>Natural representation</td>
+                <td>Requires extra mechanisms (entropy)</td>
+            </tr>
+            <tr>
+                <td>Sample efficiency</td>
+                <td>Low (high variance)</td>
+                <td>Higher (temporal difference)</td>
+            </tr>
+            <tr>
+                <td>Stability</td>
+                <td>More stable in some settings</td>
+                <td>Can be unstable (bootstrapping)</td>
+            </tr>
+        </table>
+
+        <p>Modern algorithms like PPO, SAC combine ideas from both paradigms.</p>
+    </div>
+
+    <h3>Q5: Design a policy gradient algorithm for a dialogue system that gives sparse reward at end of conversation.</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p><strong>Challenge:</strong> Sparse reward means high variance — only get reward after potentially hundreds of turns.</p>
+
+        <p><strong>Algorithm Design:</strong></p>
+        <ol>
+            <li><strong>Policy:</strong> Autoregressive language model \(\pi_\theta(a_t|s_t)\) where \(a_t\) is the response and \(s_t\) is conversation history</li>
+
+            <li><strong>Baseline:</strong> Train a value network \(V_\phi(s)\) to predict expected conversation reward from state \(s\)</li>
+
+            <li><strong>Reward shaping:</strong>
+                <ul>
+                    <li>Use intermediate rewards (coherence, helpfulness scores) if available</li>
+                    <li>Or use reward model trained on human preferences</li>
+                </ul>
+            </li>
+
+            <li><strong>Variance reduction:</strong>
+                <ul>
+                    <li>Use GAE (Generalized Advantage Estimation)</li>
+                    <li>Large batch sizes</li>
+                    <li>KL constraint to stay close to pretrained policy (PPO-style)</li>
+                </ul>
+            </li>
+
+            <li><strong>Training:</strong>
+                <ul>
+                    <li>Initialize from pretrained language model (imitation learning)</li>
+                    <li>Collect dialogues, compute advantages, update policy</li>
+                    <li>Use PPO clipping for stability</li>
+                </ul>
+            </li>
+        </ol>
+
+        <p>This is essentially the RLHF (Reinforcement Learning from Human Feedback) pipeline used for LLMs.</p>
+    </div>
+
+    <h3>Q6: What practical issues might you encounter when implementing REINFORCE?</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <ol>
+            <li><strong>Numerical stability:</strong> Log probabilities can be very negative; use log-sum-exp tricks</li>
+
+            <li><strong>Reward scaling:</strong> Different reward scales lead to different learning dynamics; normalize rewards</li>
+
+            <li><strong>Exploration:</strong> Policy may collapse to deterministic too quickly; add entropy bonus to encourage exploration</li>
+
+            <li><strong>Gradient explosion:</strong> Large returns can cause huge gradients; use gradient clipping</li>
+
+            <li><strong>Sample efficiency:</strong> May need millions of samples; consider:
+                <ul>
+                    <li>Parallel environment simulation</li>
+                    <li>Off-policy corrections</li>
+                    <li>Initialize with imitation learning</li>
+                </ul>
+            </li>
+
+            <li><strong>Credit assignment:</strong> With long episodes, hard to know which actions mattered; use reward-to-go and TD methods</li>
+
+            <li><strong>Hyperparameter sensitivity:</strong> Learning rate, batch size, baseline parameters all matter; tune carefully</li>
+        </ol>
+    </div>
+
+    <div class="nav-links">
+        <a href="lecture_02_imitation_learning.html">&larr; Previous: Imitation Learning</a>
+        <a href="lecture_04_actor_critic.html">Next: Actor-Critic Methods &rarr;</a>
+    </div>
+
+</body>
+</html>

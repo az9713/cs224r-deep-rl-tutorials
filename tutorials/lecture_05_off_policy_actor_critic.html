@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 5: Off-Policy Actor-Critic Methods - CS224R Tutorial</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mhtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+            color: #333;
+        }
+        h1, h2, h3, h4 {
+            color: #2c3e50;
+        }
+        h1 {
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+        }
+        h2 {
+            border-bottom: 2px solid #bdc3c7;
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 4px solid #f1c40f;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 4px solid #27ae60;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .algorithm {
+            background-color: #f4ecf7;
+            border-left: 4px solid #9b59b6;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .example {
+            background-color: #fbeee6;
+            border-left: 4px solid #e67e22;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        code {
+            background-color: #ecf0f1;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Consolas', 'Courier New', monospace;
+        }
+        pre {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #bdc3c7;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .comparison-table {
+            margin: 20px 0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            padding: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-links">
+        <a href="lecture_04_actor_critic.html">&larr; Previous: Actor-Critic Methods</a>
+        <a href="lecture_06_q_learning.html">Next: Q-Learning &rarr;</a>
+    </div>
+
+    <h1>Lecture 5: Off-Policy Actor-Critic Methods</h1>
+    <p><strong>CS224R: Deep Reinforcement Learning - Stanford University, Spring 2025</strong></p>
+
+    <h2>Table of Contents</h2>
+    <ol>
+        <li><a href="#introduction">Introduction and Motivation</a></li>
+        <li><a href="#recap">Recap: Value Functions and Actor-Critic</a></li>
+        <li><a href="#multiple-steps">Taking Multiple Gradient Steps</a></li>
+        <li><a href="#importance-weights">Importance Weights and the Surrogate Objective</a></li>
+        <li><a href="#ppo">Proximal Policy Optimization (PPO)</a></li>
+        <li><a href="#gae">Generalized Advantage Estimation (GAE)</a></li>
+        <li><a href="#replay-buffers">Replay Buffers for Highly Off-Policy Learning</a></li>
+        <li><a href="#q-functions">Fitting Q-Functions Off-Policy</a></li>
+        <li><a href="#sac">Soft Actor-Critic (SAC)</a></li>
+        <li><a href="#comparison">PPO vs SAC: When to Use Which</a></li>
+        <li><a href="#homework">Homework Problems</a></li>
+        <li><a href="#takeaways">Key Takeaways</a></li>
+        <li><a href="#interview">Interview Questions</a></li>
+    </ol>
+
+    <h2 id="introduction">1. Introduction and Motivation</h2>
+
+    <p>In the previous lecture, we developed on-policy actor-critic methods where we collect a batch of data, take one gradient step, and then must discard that data. This is extremely <strong>sample inefficient</strong> because we:</p>
+
+    <ul>
+        <li>Need fresh data for every single gradient step</li>
+        <li>Cannot reuse any of our past experiences</li>
+        <li>Require enormous amounts of environment interaction</li>
+    </ul>
+
+    <p>Today, we'll develop <strong>off-policy</strong> methods that allow us to:</p>
+    <ol>
+        <li>Take <strong>multiple gradient steps</strong> per batch of data (PPO approach)</li>
+        <li>Reuse <strong>all past experiences</strong> from a replay buffer (SAC approach)</li>
+    </ol>
+
+    <div class="key-takeaway">
+        <strong>Key Learning Goals:</strong>
+        <ul>
+            <li>Understand importance weighting for off-policy gradients</li>
+            <li>Master the PPO clipping mechanism and surrogate objective</li>
+            <li>Learn how to fit Q-functions from off-policy data</li>
+            <li>Understand the SAC algorithm and replay buffers</li>
+            <li>Know when to use PPO vs SAC in practice</li>
+        </ul>
+    </div>
+
+    <h2 id="recap">2. Recap: Value Functions and Actor-Critic</h2>
+
+    <h3>2.1 Value Functions Review</h3>
+
+    <div class="definition">
+        <strong>Value Function \(V^\pi(s)\):</strong> The expected sum of future rewards starting at state \(s\) and following policy \(\pi\):
+        \[V^\pi(s) = \mathbb{E}_{\tau \sim \pi}\left[\sum_{t'=t}^{T} r(s_{t'}, a_{t'}) \,\Big|\, s_t = s\right]\]
+    </div>
+
+    <div class="definition">
+        <strong>Q-Function \(Q^\pi(s, a)\):</strong> The expected sum of future rewards starting at state \(s\), taking action \(a\), then following policy \(\pi\):
+        \[Q^\pi(s, a) = \mathbb{E}_{\tau \sim \pi}\left[\sum_{t'=t}^{T} r(s_{t'}, a_{t'}) \,\Big|\, s_t = s, a_t = a\right]\]
+    </div>
+
+    <div class="definition">
+        <strong>Advantage Function \(A^\pi(s, a)\):</strong> How much better action \(a\) is compared to the average action under policy \(\pi\):
+        \[A^\pi(s, a) = Q^\pi(s, a) - V^\pi(s)\]
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition - AlphaGo Example:</strong> Consider the game of Go where the reward is +1 for winning, -1 for losing:
+        <ul>
+            <li>\(V^\pi(s)\) represents the expected game outcome given the current board state and policy</li>
+            <li>A higher value function means either a better policy or a more favorable board position</li>
+            <li>\(Q^\pi(s, a)\) tells us the expected outcome if we make move \(a\) and then follow our policy</li>
+            <li>\(A^\pi(s, a)\) tells us if move \(a\) is better or worse than what our policy would typically do</li>
+        </ul>
+    </div>
+
+    <h3>2.2 Actor-Critic Policy Gradient</h3>
+
+    <p>The actor-critic policy gradient uses advantage estimates instead of raw rewards:</p>
+
+    \[\nabla_\theta J(\theta) \approx \frac{1}{N} \sum_{i=1}^{N} \sum_{t=1}^{T} \nabla_\theta \log \pi_\theta(a_{i,t}|s_{i,t}) \hat{A}^{\pi}(s_{i,t}, a_{i,t})\]
+
+    <p>The advantage is estimated using bootstrapping:</p>
+    \[\hat{A}^{\pi}(s_t, a_t) = r(s_t, a_t) + \gamma \hat{V}^\pi_\phi(s_{t+1}) - \hat{V}^\pi_\phi(s_t)\]
+
+    <h2 id="multiple-steps">3. Taking Multiple Gradient Steps</h2>
+
+    <h3>3.1 The Problem with On-Policy Methods</h3>
+
+    <p>In the basic actor-critic algorithm:</p>
+    <ol>
+        <li>Sample batch of data from \(\pi_\theta\)</li>
+        <li>Fit value function \(\hat{V}^\pi_\phi\)</li>
+        <li>Evaluate advantages \(\hat{A}^\pi(s_t, a_t)\)</li>
+        <li>Take <strong>one</strong> gradient step</li>
+        <li>Discard data, return to step 1</li>
+    </ol>
+
+    <div class="warning">
+        <strong>Problem:</strong> After step 4, our policy parameters have changed to \(\theta'\). The data we collected was from \(\pi_\theta\), not \(\pi_{\theta'}\). We cannot simply take another gradient step without accounting for this distribution shift!
+    </div>
+
+    <h3>3.2 Solution: Importance Sampling</h3>
+
+    <p>To take multiple gradient steps on the same batch, we use <strong>importance weights</strong>:</p>
+
+    \[\nabla_{\theta'} J(\theta') \approx \frac{1}{N} \sum_{i=1}^{N} \sum_{t=1}^{T} \frac{\pi_{\theta'}(a_{i,t}|s_{i,t})}{\pi_\theta(a_{i,t}|s_{i,t})} \nabla_{\theta'} \log \pi_{\theta'}(a_{i,t}|s_{i,t}) \hat{A}^{\pi_\theta}(s_{i,t}, a_{i,t})\]
+
+    <div class="definition">
+        <strong>Importance Weight:</strong>
+        \[w(s, a) = \frac{\pi_{\theta'}(a|s)}{\pi_\theta(a|s)}\]
+        <p>This weight corrects for the fact that actions were sampled from \(\pi_\theta\) but we want to estimate the gradient for \(\pi_{\theta'}\).</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong> The importance weight answers: "How much more or less likely is this action under the new policy compared to the old policy?" If the new policy is much more likely to take this action, we should weight it more heavily; if less likely, weight it less.
+    </div>
+
+    <h2 id="importance-weights">4. Importance Weights and the Surrogate Objective</h2>
+
+    <h3>4.1 The Surrogate Objective</h3>
+
+    <p>Instead of working with gradients directly, it's useful to construct a <strong>surrogate objective</strong> that we can plug into automatic differentiation frameworks like PyTorch.</p>
+
+    <p>Recall the identity (log-derivative trick):</p>
+    \[\pi_{\theta'} \cdot \nabla_{\theta'} \log \pi_{\theta'} = \nabla_{\theta'} \pi_{\theta'}\]
+
+    <p>This means the gradient of our objective equals:</p>
+    \[\nabla_{\theta'} J(\theta') \approx \sum_{i} \nabla_{\theta'} \pi_{\theta'}(a_i|s_i) \cdot \frac{\hat{A}^{\pi_\theta}(s_i, a_i)}{\pi_\theta(a_i|s_i)}\]
+
+    <p>So the <strong>surrogate objective</strong> (whose gradient matches our policy gradient) is:</p>
+
+    <div class="definition">
+        <strong>Surrogate Objective:</strong>
+        \[\tilde{J}(\theta') = \sum_{i} \frac{\pi_{\theta'}(a_i|s_i)}{\pi_\theta(a_i|s_i)} \hat{A}^{\pi_\theta}(s_i, a_i)\]
+    </div>
+
+    <h3>4.2 What Can Go Wrong?</h3>
+
+    <p>When maximizing this surrogate objective over many gradient steps, the policy will:</p>
+    <ul>
+        <li><strong>Increase probability</strong> of actions with positive advantages</li>
+        <li><strong>Decrease probability</strong> of actions with negative advantages</li>
+        <li>Be <strong>incentivized to deviate significantly</strong> from the old policy to maximize the ratio</li>
+    </ul>
+
+    <div class="warning">
+        <strong>Overfitting Problem:</strong> If we take too many gradient steps:
+        <ul>
+            <li>The advantages are based on the <strong>old policy</strong> \(\pi_\theta\)</li>
+            <li>After many steps, \(\pi_{\theta'}\) becomes very different from \(\pi_\theta\)</li>
+            <li>The advantage estimates become <strong>stale and inaccurate</strong> for the new policy</li>
+            <li>Learning becomes <strong>unstable</strong> and may collapse</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>Overfitting Visualization:</strong>
+        <ul>
+            <li><strong>1 gradient step:</strong> Slow but stable learning</li>
+            <li><strong>5 gradient steps:</strong> Faster learning, still stable</li>
+            <li><strong>100+ gradient steps:</strong> Initially fast, then unstable, may collapse</li>
+        </ul>
+        <p>An overfit policy might learn "going right is good" from one batch but fail to learn when to stop, leading to poor real-world performance.</p>
+    </div>
+
+    <h3>4.3 Two Ideas to Prevent Overfitting</h3>
+
+    <p><strong>Idea 1: KL Constraint</strong></p>
+    <p>Add a penalty to keep the new policy close to the old policy:</p>
+    \[\tilde{J}_{\text{con}}(\theta') = \tilde{J}(\theta') - \beta \cdot \mathbb{E}_{s \sim \pi_\theta}\left[D_{\text{KL}}(\pi_{\theta'}(\cdot|s) \| \pi_\theta(\cdot|s))\right]\]
+
+    <div class="intuition">
+        <strong>Intuition:</strong> The KL divergence measures how different two probability distributions are. By penalizing large KL divergence, we encourage \(\pi_{\theta'}\) to stay similar to \(\pi_\theta\), keeping the advantage estimates accurate.
+    </div>
+
+    <p><strong>Idea 2: Clip the Importance Weights</strong></p>
+    <p>Instead of explicitly constraining the policy, we can <strong>remove the incentive</strong> to deviate by clipping:</p>
+    \[\text{clip}\left(\frac{\pi_{\theta'}(a|s)}{\pi_\theta(a|s)}, 1-\epsilon, 1+\epsilon\right)\]
+
+    <p>Common value: \(\epsilon = 0.2\), so weights are clipped to \([0.8, 1.2]\).</p>
+
+    <h2 id="ppo">5. Proximal Policy Optimization (PPO)</h2>
+
+    <h3>5.1 PPO Clipped Objective</h3>
+
+    <p>PPO uses two key tricks on top of importance sampling:</p>
+
+    <p><strong>Trick 1: Clip the importance weights</strong></p>
+    \[\tilde{J}_{\text{clip}}(\theta') = \sum_{i} \text{clip}\left(\frac{\pi_{\theta'}(a_i|s_i)}{\pi_\theta(a_i|s_i)}, 1-\epsilon, 1+\epsilon\right) \hat{A}^{\pi_\theta}(s_i, a_i)\]
+
+    <p>Once the ratio exceeds \(1+\epsilon\) or falls below \(1-\epsilon\), there's no gradient signal pushing it further.</p>
+
+    <p><strong>Trick 2: Take the minimum with the unclipped objective</strong></p>
+
+    <div class="definition">
+        <strong>Final PPO Surrogate Objective:</strong>
+        \[\tilde{J}^{\text{PPO}}(\theta') = \sum_{i} \min\left(\frac{\pi_{\theta'}(a_i|s_i)}{\pi_\theta(a_i|s_i)} \hat{A}^{\pi_\theta}(s_i, a_i), \; \text{clip}\left(\frac{\pi_{\theta'}(a_i|s_i)}{\pi_\theta(a_i|s_i)}, 1-\epsilon, 1+\epsilon\right) \hat{A}^{\pi_\theta}(s_i, a_i)\right)\]
+    </div>
+
+    <div class="intuition">
+        <strong>Why the Minimum?</strong> In rare edge cases, clipping can actually make the objective <em>better</em> than without clipping. For example:
+        <ul>
+            <li>Suppose an action has advantage \(A = -1000\) (very bad)</li>
+            <li>New policy assigns probability 0.9, old policy assigned 0.1</li>
+            <li>Unclipped ratio: \(9 \times (-1000) = -9000\)</li>
+            <li>Clipped ratio: \(1.2 \times (-1000) = -1200\) (better!)</li>
+        </ul>
+        <p>Taking the minimum ensures we're always maximizing a <strong>lower bound</strong> on the true objective.</p>
+    </div>
+
+    <h3>5.2 Understanding PPO Clipping</h3>
+
+    <p>Let's analyze the PPO objective for different cases:</p>
+
+    <table>
+        <tr>
+            <th>Advantage Sign</th>
+            <th>Ratio Range</th>
+            <th>Effect</th>
+        </tr>
+        <tr>
+            <td>\(A > 0\) (good action)</td>
+            <td>\(r < 1 + \epsilon\)</td>
+            <td>Increase probability (gradient active)</td>
+        </tr>
+        <tr>
+            <td>\(A > 0\) (good action)</td>
+            <td>\(r \geq 1 + \epsilon\)</td>
+            <td>Clipped, no further increase incentive</td>
+        </tr>
+        <tr>
+            <td>\(A < 0\) (bad action)</td>
+            <td>\(r > 1 - \epsilon\)</td>
+            <td>Decrease probability (gradient active)</td>
+        </tr>
+        <tr>
+            <td>\(A < 0\) (bad action)</td>
+            <td>\(r \leq 1 - \epsilon\)</td>
+            <td>Clipped, no further decrease incentive</td>
+        </tr>
+    </table>
+
+    <h3>5.3 Full PPO Algorithm</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Proximal Policy Optimization (PPO)</strong>
+        <ol>
+            <li>Sample batch of data \(\{(s_1, a_1, \ldots, s_T, a_T)_i\}\) from current policy \(\pi_\theta\)</li>
+            <li>Fit value function \(\hat{V}^\pi_\phi\) to summed rewards in data</li>
+            <li>Compute GAE advantages \(\hat{A}^{\text{GAE}}_t\) for all \((s_t, a_t)\)</li>
+            <li><strong>For</strong> \(m = 1, \ldots, M\) gradient steps:
+                <ul>
+                    <li>Compute PPO surrogate objective \(\tilde{J}^{\text{PPO}}(\theta')\)</li>
+                    <li>Update \(\theta' \leftarrow \theta' + \alpha \nabla_{\theta'} \tilde{J}^{\text{PPO}}(\theta')\)</li>
+                </ul>
+            </li>
+            <li>Set \(\theta \leftarrow \theta'\), go to step 1</li>
+        </ol>
+    </div>
+
+    <h3>5.4 Practical PPO Hyperparameters</h3>
+
+    <table>
+        <tr>
+            <th>Hyperparameter</th>
+            <th>Typical Value</th>
+            <th>Notes</th>
+        </tr>
+        <tr>
+            <td>Batch size</td>
+            <td>2048 timesteps</td>
+            <td>Number of environment steps per iteration</td>
+        </tr>
+        <tr>
+            <td>Epochs per batch</td>
+            <td>10</td>
+            <td>Passes through the collected data</td>
+        </tr>
+        <tr>
+            <td>Minibatch size</td>
+            <td>64</td>
+            <td>~300 gradient steps per iteration</td>
+        </tr>
+        <tr>
+            <td>Clipping \(\epsilon\)</td>
+            <td>0.2</td>
+            <td>Ratio constrained to [0.8, 1.2]</td>
+        </tr>
+        <tr>
+            <td>GAE \(\lambda\)</td>
+            <td>0.95</td>
+            <td>Bias-variance tradeoff in advantage</td>
+        </tr>
+        <tr>
+            <td>Discount \(\gamma\)</td>
+            <td>0.99</td>
+            <td>Standard discount factor</td>
+        </tr>
+    </table>
+
+    <h2 id="gae">6. Generalized Advantage Estimation (GAE)</h2>
+
+    <h3>6.1 Motivation</h3>
+
+    <p>Recall the 1-step advantage estimate:</p>
+    \[\hat{A}^{(1)}(s_t, a_t) = r_t + \gamma \hat{V}(s_{t+1}) - \hat{V}(s_t)\]
+
+    <p>We can also use n-step returns:</p>
+    \[\hat{A}^{(n)}(s_t, a_t) = \sum_{k=0}^{n-1} \gamma^k r_{t+k} + \gamma^n \hat{V}(s_{t+n}) - \hat{V}(s_t)\]
+
+    <div class="intuition">
+        <strong>Bias-Variance Tradeoff:</strong>
+        <ul>
+            <li><strong>Small n:</strong> Low variance (fewer random rewards), but high bias (relies heavily on potentially inaccurate \(\hat{V}\))</li>
+            <li><strong>Large n:</strong> Low bias (uses actual rewards), but high variance (many random rewards summed)</li>
+        </ul>
+    </div>
+
+    <h3>6.2 GAE Formula</h3>
+
+    <p>GAE takes a weighted combination of all n-step advantage estimates:</p>
+
+    <div class="definition">
+        <strong>Generalized Advantage Estimation:</strong>
+        \[\hat{A}^{\text{GAE}}(s_t, a_t) = \sum_{n=1}^{\infty} w_n \hat{A}^{(n)}(s_t, a_t)\]
+
+        <p>With exponentially decaying weights \(w_n = (1-\lambda)\lambda^{n-1}\), this simplifies to:</p>
+        \[\hat{A}^{\text{GAE}}_t = \sum_{l=0}^{\infty} (\gamma\lambda)^l \delta_{t+l}\]
+
+        <p>where \(\delta_t = r_t + \gamma \hat{V}(s_{t+1}) - \hat{V}(s_t)\) is the TD error.</p>
+    </div>
+
+    <p>In practice, the infinite sum is truncated at the episode length:</p>
+    \[\hat{A}^{\text{GAE}}_t = \sum_{l=0}^{T-t-1} (\gamma\lambda)^l \delta_{t+l}\]
+
+    <h3>6.3 Efficient GAE Computation</h3>
+
+    <p>GAE can be computed recursively from the end of the trajectory:</p>
+
+    \[\hat{A}^{\text{GAE}}_t = \delta_t + \gamma\lambda \cdot \hat{A}^{\text{GAE}}_{t+1}\]
+
+    <p>Starting from \(\hat{A}^{\text{GAE}}_T = 0\).</p>
+
+    <pre>
+def compute_gae(rewards, values, gamma=0.99, lam=0.95):
+    """Compute GAE advantages from rewards and value estimates."""
+    advantages = []
+    gae = 0
+
+    # Process backwards through trajectory
+    for t in reversed(range(len(rewards))):
+        if t == len(rewards) - 1:
+            next_value = 0  # Terminal state
+        else:
+            next_value = values[t + 1]
+
+        delta = rewards[t] + gamma * next_value - values[t]
+        gae = delta + gamma * lam * gae
+        advantages.insert(0, gae)
+
+    return advantages</pre>
+
+    <div class="intuition">
+        <strong>Role of \(\lambda\):</strong>
+        <ul>
+            <li>\(\lambda = 0\): Uses only 1-step returns (TD(0)), low variance, high bias</li>
+            <li>\(\lambda = 1\): Uses full Monte Carlo returns, high variance, low bias</li>
+            <li>\(\lambda = 0.95\): Good balance, mostly uses shorter horizons but incorporates longer-term returns with decreasing weight</li>
+        </ul>
+    </div>
+
+    <h2 id="replay-buffers">7. Replay Buffers for Highly Off-Policy Learning</h2>
+
+    <h3>7.1 Going Beyond PPO</h3>
+
+    <p>PPO allows multiple gradient steps on one batch, but still discards data after each outer loop. Can we do better?</p>
+
+    <div class="definition">
+        <strong>Replay Buffer:</strong> A data structure that stores past transitions \((s, a, r, s')\) from all previous policies. When updating, we sample minibatches from this buffer rather than only using the most recent data.
+    </div>
+
+    <p>Benefits of replay buffers:</p>
+    <ul>
+        <li><strong>Maximum data efficiency:</strong> Every experience is used many times</li>
+        <li><strong>Decorrelated updates:</strong> Random sampling breaks temporal correlations</li>
+        <li><strong>Stable learning:</strong> Large diverse dataset reduces overfitting</li>
+    </ul>
+
+    <h3>7.2 Modified Algorithm with Replay Buffer</h3>
+
+    <div class="algorithm">
+        <strong>Actor-Critic with Replay Buffer (Sketch):</strong>
+        <ol>
+            <li>Initialize empty replay buffer \(\mathcal{D}\)</li>
+            <li>Collect transition \((s, a, r, s')\) from current policy</li>
+            <li>Add transition to \(\mathcal{D}\)</li>
+            <li>Sample minibatch from \(\mathcal{D}\)</li>
+            <li>Update value function on minibatch</li>
+            <li>Update policy on minibatch</li>
+            <li>Go to step 2</li>
+        </ol>
+    </div>
+
+    <h3>7.3 The Problem: What Policy Are We Learning?</h3>
+
+    <div class="warning">
+        <strong>Critical Issue:</strong> When fitting a value function \(V^\pi\) on data from many past policies, we're not learning the value function for our <em>current</em> policy. We're learning a value function for some <strong>mixture of past policies</strong>.
+
+        <p>This is problematic because:</p>
+        <ul>
+            <li>The advantage estimates will be for the wrong policy</li>
+            <li>Policy gradient updates will be biased</li>
+            <li>The algorithm may not converge properly</li>
+        </ul>
+    </div>
+
+    <p>The solution involves switching from \(V\)-functions to \(Q\)-functions, which we'll explore next.</p>
+
+    <h2 id="q-functions">8. Fitting Q-Functions Off-Policy</h2>
+
+    <h3>8.1 Why Q-Functions?</h3>
+
+    <p>Recall the recursive definition of \(Q^\pi\):</p>
+    \[Q^\pi(s, a) = r(s, a) + \gamma \mathbb{E}_{s' \sim p(\cdot|s,a)} \left[\mathbb{E}_{a' \sim \pi(\cdot|s')}[Q^\pi(s', a')]\right]\]
+
+    <div class="key-takeaway">
+        <strong>Key Insight:</strong> This equation holds for <em>any</em> state-action pair \((s, a)\), regardless of which policy collected that data! The action \(a\) is passed as an input to \(Q\), so it doesn't matter that it came from a different policy.
+    </div>
+
+    <h3>8.2 Deriving the Q-Function Recursion</h3>
+
+    <p>Starting from the definition:</p>
+    \[Q^\pi(s_t, a_t) = \mathbb{E}_{\tau \sim \pi}\left[\sum_{t'=t}^{T} r_{t'} \,\Big|\, s_t, a_t\right]\]
+
+    <p>We can split this into the immediate reward plus future rewards:</p>
+    \[Q^\pi(s_t, a_t) = r(s_t, a_t) + \mathbb{E}_{s_{t+1} \sim p}\left[\mathbb{E}_{a_{t+1} \sim \pi}\left[Q^\pi(s_{t+1}, a_{t+1})\right]\right]\]
+
+    <p>The crucial observation is:</p>
+    <ul>
+        <li>\(r(s_t, a_t)\) - just uses the data, doesn't depend on which policy</li>
+        <li>\(s_{t+1}\) - determined by dynamics, doesn't depend on policy</li>
+        <li>\(a_{t+1} \sim \pi\) - sampled from <strong>current</strong> policy, not from data!</li>
+    </ul>
+
+    <h3>8.3 Off-Policy Q-Learning Target</h3>
+
+    <div class="definition">
+        <strong>Off-Policy Q-Function Update:</strong>
+        <ol>
+            <li>Sample \((s, a, r, s')\) from replay buffer</li>
+            <li>Sample \(a' \sim \pi_\theta(\cdot|s')\) from <strong>current</strong> policy</li>
+            <li>Compute target: \(y = r + \gamma \hat{Q}^\pi(s', a')\)</li>
+            <li>Update Q-function: \(\phi \leftarrow \phi - \alpha \nabla_\phi (Q_\phi(s, a) - y)^2\)</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Why This Works:</strong>
+        <ul>
+            <li>The state \(s\) and action \(a\) come from old data - that's fine because \(Q\) takes both as input</li>
+            <li>The next state \(s'\) comes from data - that's fine because dynamics are fixed</li>
+            <li>The next action \(a'\) is sampled from the current policy - this ensures we're learning \(Q\) for the current policy!</li>
+        </ul>
+    </div>
+
+    <h3>8.4 Coverage Requirements</h3>
+
+    <div class="warning">
+        <strong>Important Caveat:</strong> For accurate Q-function estimates, the data in the replay buffer must have <strong>sufficient coverage</strong> of state-action pairs that the current policy visits. If the current policy takes actions very different from anything in the buffer, the Q-estimates will be inaccurate.
+    </div>
+
+    <h2 id="sac">9. Soft Actor-Critic (SAC)</h2>
+
+    <h3>9.1 SAC Overview</h3>
+
+    <p>SAC is a highly off-policy algorithm that uses:</p>
+    <ul>
+        <li>Replay buffer for maximum sample efficiency</li>
+        <li>Q-functions instead of V-functions</li>
+        <li>Entropy regularization for exploration</li>
+    </ul>
+
+    <h3>9.2 Policy Update in SAC</h3>
+
+    <p>Instead of using advantages, SAC updates the policy using Q-values directly:</p>
+
+    \[\nabla_\theta J(\theta) \approx \frac{1}{N} \sum_{i} \nabla_\theta \log \pi_\theta(a_i|s_i) Q^\pi(s_i, a_i)\]
+
+    <p>where \(a_i \sim \pi_\theta(\cdot|s_i)\) is sampled from the <strong>current policy</strong>, not from the replay buffer.</p>
+
+    <div class="intuition">
+        <strong>Why Sample Actions from Current Policy?</strong>
+        <ul>
+            <li>Actions in the buffer were from old (worse) policies</li>
+            <li>Current policy's actions are likely better</li>
+            <li>We want to evaluate and improve the <em>current</em> policy</li>
+        </ul>
+    </div>
+
+    <h3>9.3 Full SAC Algorithm</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Soft Actor-Critic (SAC) - Simplified</strong>
+        <ol>
+            <li>Initialize policy \(\pi_\theta\), Q-function \(Q_\phi\), replay buffer \(\mathcal{D}\)</li>
+            <li><strong>Repeat:</strong>
+                <ul>
+                    <li>Collect transition \((s, a, r, s')\) using \(\pi_\theta\)</li>
+                    <li>Add \((s, a, r, s')\) to \(\mathcal{D}\)</li>
+                    <li>Sample minibatch \(\{(s_i, a_i, r_i, s'_i)\}\) from \(\mathcal{D}\)</li>
+                    <li><strong>Update Q-function:</strong>
+                        <ul>
+                            <li>Sample \(a'_i \sim \pi_\theta(\cdot|s'_i)\) for each \(s'_i\)</li>
+                            <li>Compute targets \(y_i = r_i + \gamma Q_\phi(s'_i, a'_i)\)</li>
+                            <li>\(\phi \leftarrow \phi - \alpha_Q \nabla_\phi \sum_i (Q_\phi(s_i, a_i) - y_i)^2\)</li>
+                        </ul>
+                    </li>
+                    <li><strong>Update Policy:</strong>
+                        <ul>
+                            <li>Sample \(\tilde{a}_i \sim \pi_\theta(\cdot|s_i)\) for each \(s_i\)</li>
+                            <li>\(\theta \leftarrow \theta + \alpha_\pi \nabla_\theta \sum_i \log \pi_\theta(\tilde{a}_i|s_i) Q_\phi(s_i, \tilde{a}_i)\)</li>
+                        </ul>
+                    </li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <h3>9.4 States from the Buffer</h3>
+
+    <p>Note that in SAC, the states \(s\) still come from the replay buffer and thus from old policies. This means:</p>
+
+    <ul>
+        <li>We're optimizing the policy on a <strong>broader state distribution</strong> than just what the current policy visits</li>
+        <li>This can be beneficial for generalization</li>
+        <li>It's not "incorrect" - just a different (and often useful) training distribution</li>
+    </ul>
+
+    <h2 id="comparison">10. PPO vs SAC: When to Use Which</h2>
+
+    <h3>10.1 Comparison Table</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Aspect</th>
+            <th>PPO</th>
+            <th>SAC</th>
+        </tr>
+        <tr>
+            <td>Data Efficiency</td>
+            <td>Lower (discards data frequently)</td>
+            <td>Higher (uses all past data)</td>
+        </tr>
+        <tr>
+            <td>Stability</td>
+            <td>More stable, easier to tune</td>
+            <td>Can be less stable, harder to tune</td>
+        </tr>
+        <tr>
+            <td>Gradient Steps per Sample</td>
+            <td>~10-50 per batch</td>
+            <td>Many (continuous reuse)</td>
+        </tr>
+        <tr>
+            <td>Value Function</td>
+            <td>\(V^\pi\) (critic)</td>
+            <td>\(Q^\pi\) (critic)</td>
+        </tr>
+        <tr>
+            <td>Advantage Estimation</td>
+            <td>GAE</td>
+            <td>None (uses Q directly)</td>
+        </tr>
+        <tr>
+            <td>Best Use Case</td>
+            <td>Simulation (unlimited samples)</td>
+            <td>Real world (limited samples)</td>
+        </tr>
+    </table>
+
+    <h3>10.2 When to Use PPO</h3>
+
+    <ul>
+        <li><strong>Simulation environments:</strong> When you can collect unlimited data cheaply</li>
+        <li><strong>Sim-to-real transfer:</strong> Train in simulation, transfer to real world</li>
+        <li><strong>LLM fine-tuning (RLHF):</strong> Standard choice for language model alignment</li>
+        <li><strong>When stability matters:</strong> Fewer hyperparameters to tune</li>
+    </ul>
+
+    <h3>10.3 When to Use SAC</h3>
+
+    <ul>
+        <li><strong>Real robot learning:</strong> Every sample is expensive</li>
+        <li><strong>Sample-limited settings:</strong> Can't afford to discard data</li>
+        <li><strong>Continuous control:</strong> Works well with continuous action spaces</li>
+        <li><strong>When you need maximum efficiency:</strong> ~10x more sample efficient than PPO</li>
+    </ul>
+
+    <div class="example">
+        <strong>Real-World Examples:</strong>
+        <ul>
+            <li><strong>PPO:</strong> OpenAI's Dactyl robot learning to solve Rubik's cube (trained in simulation with billions of samples, then transferred to real hardware)</li>
+            <li><strong>SAC:</strong> Learning to walk on a real robot in 2 hours with only ~10,000 real-world timesteps</li>
+            <li><strong>SAC:</strong> Precise manipulation tasks where RL outperforms imitation learning (100% success vs ~70%)</li>
+        </ul>
+    </div>
+
+    <h2 id="homework">11. Homework Problems</h2>
+
+    <h3>Problem 1: Importance Weight Analysis</h3>
+    <p>Consider a simple 2-action MDP with actions \(\{a_1, a_2\}\). The old policy assigns \(\pi_\theta(a_1|s) = 0.3\) and the new policy assigns \(\pi_{\theta'}(a_1|s) = 0.9\). The advantage of \(a_1\) is \(A(s, a_1) = 2.0\).</p>
+
+    <p>(a) Compute the unclipped contribution to the surrogate objective for action \(a_1\).</p>
+    <p>(b) Compute the clipped contribution with \(\epsilon = 0.2\).</p>
+    <p>(c) What is the PPO objective contribution (applying the min)?</p>
+    <p>(d) Explain why the min operation was needed in this case.</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) Importance weight: \(w = \frac{0.9}{0.3} = 3.0\). Unclipped contribution: \(3.0 \times 2.0 = 6.0\)</p>
+        <p>(b) Clipped weight: \(\min(3.0, 1.2) = 1.2\). Clipped contribution: \(1.2 \times 2.0 = 2.4\)</p>
+        <p>(c) PPO contribution: \(\min(6.0, 2.4) = 2.4\)</p>
+        <p>(d) The clipping reduced the objective, so the min selected the clipped version. This prevents the policy from being overly incentivized to increase probability beyond the \(1.2\times\) threshold, keeping updates conservative.</p>
+    </div>
+
+    <h3>Problem 2: GAE Computation</h3>
+    <p>Given a trajectory with rewards \([1, 2, 3]\) and value estimates \([5, 4, 2, 0]\) (including terminal), with \(\gamma = 0.99\) and \(\lambda = 0.95\):</p>
+
+    <p>(a) Compute the TD errors \(\delta_t\) for \(t = 0, 1, 2\).</p>
+    <p>(b) Compute the GAE advantages \(\hat{A}^{\text{GAE}}_t\) for all timesteps.</p>
+    <p>(c) Compare to the Monte Carlo advantage estimates.</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) TD errors:</p>
+        <ul>
+            <li>\(\delta_0 = 1 + 0.99 \times 4 - 5 = 1 + 3.96 - 5 = -0.04\)</li>
+            <li>\(\delta_1 = 2 + 0.99 \times 2 - 4 = 2 + 1.98 - 4 = -0.02\)</li>
+            <li>\(\delta_2 = 3 + 0.99 \times 0 - 2 = 1.0\)</li>
+        </ul>
+
+        <p>(b) GAE (computed backwards):</p>
+        <ul>
+            <li>\(\hat{A}^{\text{GAE}}_2 = \delta_2 = 1.0\)</li>
+            <li>\(\hat{A}^{\text{GAE}}_1 = \delta_1 + 0.99 \times 0.95 \times \hat{A}^{\text{GAE}}_2 = -0.02 + 0.9405 \times 1.0 = 0.9205\)</li>
+            <li>\(\hat{A}^{\text{GAE}}_0 = \delta_0 + 0.9405 \times \hat{A}^{\text{GAE}}_1 = -0.04 + 0.9405 \times 0.9205 = 0.826\)</li>
+        </ul>
+
+        <p>(c) Monte Carlo advantages (sum of discounted rewards minus baseline):</p>
+        <ul>
+            <li>\(G_0 = 1 + 0.99 \times 2 + 0.99^2 \times 3 = 1 + 1.98 + 2.94 = 5.92\), \(A^{MC}_0 = 5.92 - 5 = 0.92\)</li>
+            <li>\(G_1 = 2 + 0.99 \times 3 = 4.97\), \(A^{MC}_1 = 4.97 - 4 = 0.97\)</li>
+            <li>\(G_2 = 3\), \(A^{MC}_2 = 3 - 2 = 1.0\)</li>
+        </ul>
+        <p>GAE provides similar estimates but with lower variance due to bootstrapping.</p>
+    </div>
+
+    <h3>Problem 3: Off-Policy Q-Learning</h3>
+    <p>Explain why fitting \(V^\pi(s)\) from a replay buffer learns a value function for a mixture of past policies, while fitting \(Q^\pi(s, a)\) can learn the value function for the current policy.</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>For \(V^\pi(s)\), the target is typically \(y = r + \gamma V(s')\). The issue is that both \(r\) and \(s'\) in the data depend on what action was taken, which came from an old policy. The value function being learned will reflect the average value under whatever policies collected the data.</p>
+
+        <p>For \(Q^\pi(s, a)\), the target is \(y = r + \gamma Q(s', a')\) where \(a' \sim \pi_\theta(\cdot|s')\) is sampled from the <em>current</em> policy. The key insight is:</p>
+        <ul>
+            <li>\(s\) and \(a\) from the buffer are passed as <em>inputs</em> to \(Q\), not used to determine which policy we're evaluating</li>
+            <li>The recursive Bellman equation \(Q^\pi(s,a) = r + \gamma \mathbb{E}_{a' \sim \pi}[Q^\pi(s', a')]\) holds for any \((s, a)\) pair</li>
+            <li>By sampling \(a'\) from the current policy, we ensure the bootstrap target represents the current policy's future value</li>
+        </ul>
+    </div>
+
+    <h3>Problem 4: SAC vs PPO Trade-offs</h3>
+    <p>A robotics company is deciding between PPO and SAC for training a robotic arm. They have access to a high-fidelity simulator but also want to fine-tune on the real robot. Discuss a training strategy that leverages the strengths of both algorithms.</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>Recommended strategy: Use PPO for simulation training, then SAC for real-world fine-tuning.</p>
+
+        <p><strong>Phase 1 (Simulation with PPO):</strong></p>
+        <ul>
+            <li>PPO's stability allows training with diverse domain randomization</li>
+            <li>Can use billions of simulated timesteps cheaply</li>
+            <li>Less hyperparameter tuning needed</li>
+            <li>Can explore aggressively with high entropy</li>
+        </ul>
+
+        <p><strong>Phase 2 (Real Robot with SAC):</strong></p>
+        <ul>
+            <li>Initialize policy from simulation pre-training</li>
+            <li>SAC's sample efficiency maximizes learning from expensive real samples</li>
+            <li>Replay buffer retains all real-world experience</li>
+            <li>Can adapt to sim-to-real gap with minimal real data</li>
+        </ul>
+
+        <p>Alternative: Fine-tune with SAC initialized from pre-trained Q-functions for even faster adaptation.</p>
+    </div>
+
+    <h2 id="takeaways">12. Key Takeaways</h2>
+
+    <div class="key-takeaway">
+        <strong>Must-Know Concepts for Exams:</strong>
+
+        <h4>1. Importance Weights</h4>
+        <p>\[w(s, a) = \frac{\pi_{\theta'}(a|s)}{\pi_\theta(a|s)}\]</p>
+        <p>Corrects for distribution mismatch when using old data with new policy.</p>
+
+        <h4>2. PPO Clipped Objective</h4>
+        <p>\[\tilde{J}^{\text{PPO}} = \sum_i \min\left(w_i \hat{A}_i, \; \text{clip}(w_i, 1-\epsilon, 1+\epsilon) \hat{A}_i\right)\]</p>
+        <p>Prevents policy from changing too much in one update.</p>
+
+        <h4>3. GAE Formula</h4>
+        <p>\[\hat{A}^{\text{GAE}}_t = \sum_{l=0}^{T-t-1} (\gamma\lambda)^l \delta_{t+l}\]</p>
+        <p>Balances bias and variance in advantage estimation.</p>
+
+        <h4>4. Off-Policy Q-Learning</h4>
+        <p>\[y = r + \gamma Q(s', a') \quad \text{where} \quad a' \sim \pi_\theta(\cdot|s')\]</p>
+        <p>Key: sample next action from current policy, not from data!</p>
+
+        <h4>5. PPO vs SAC</h4>
+        <ul>
+            <li><strong>PPO:</strong> More stable, less sample efficient, uses V-function, discards data</li>
+            <li><strong>SAC:</strong> Less stable, more sample efficient, uses Q-function, keeps all data</li>
+        </ul>
+
+        <h4>6. Replay Buffer</h4>
+        <p>Stores all past transitions for reuse. Essential for sample-efficient learning but requires Q-functions (not V-functions) to work correctly.</p>
+    </div>
+
+    <h2 id="interview">13. Interview Questions</h2>
+
+    <h3>Q1: What is the purpose of importance sampling in off-policy policy gradients?</h3>
+    <p><strong>Answer:</strong> Importance sampling corrects for the distribution mismatch between the policy that collected the data (\(\pi_\theta\)) and the policy we're trying to optimize (\(\pi_{\theta'}\)). Without it, the gradient estimate would be biased because we're computing expectations under the wrong distribution. The importance weight \(\frac{\pi_{\theta'}(a|s)}{\pi_\theta(a|s)}\) reweights samples to account for this difference.</p>
+
+    <h3>Q2: Why does PPO clip the importance weights instead of using a KL constraint?</h3>
+    <p><strong>Answer:</strong> Both approaches prevent the policy from changing too much, but clipping has practical advantages:</p>
+    <ul>
+        <li>KL constraints require keeping the old policy in memory (doubles memory cost)</li>
+        <li>KL constraints add a hyperparameter (\(\beta\)) that's sensitive to tune</li>
+        <li>Clipping is simpler to implement and equally effective in practice</li>
+        <li>Clipping removes the optimization incentive to deviate without explicit constraint</li>
+    </ul>
+    <p>Note: KL constraints are still used in RLHF/DPO for language models where the reference model serves other purposes.</p>
+
+    <h3>Q3: Why can't we use a replay buffer with V-functions?</h3>
+    <p><strong>Answer:</strong> When we fit a V-function using \(y = r + \gamma V(s')\) on data from past policies, the targets reflect the value of visiting those states under the policies that collected the data. Since different policies take different actions, the learned V-function represents a mixture of past policies, not the current policy. Q-functions avoid this by taking action as input, allowing us to sample the next action from the current policy when computing targets.</p>
+
+    <h3>Q4: Explain the bias-variance tradeoff in advantage estimation.</h3>
+    <p><strong>Answer:</strong></p>
+    <ul>
+        <li><strong>1-step TD:</strong> \(\hat{A} = r + \gamma V(s') - V(s)\). Low variance (one random reward), high bias (relies on potentially inaccurate \(V\)).</li>
+        <li><strong>Monte Carlo:</strong> \(\hat{A} = \sum_t \gamma^t r_t - V(s)\). High variance (many random rewards summed), low bias (uses actual returns).</li>
+        <li><strong>GAE:</strong> Weighted combination of all n-step returns, controlled by \(\lambda\). \(\lambda=0\) gives TD, \(\lambda=1\) gives MC.</li>
+    </ul>
+
+    <h3>Q5: What are the key differences between PPO and SAC in terms of sample efficiency?</h3>
+    <p><strong>Answer:</strong> SAC is approximately 10x more sample efficient than PPO because:</p>
+    <ul>
+        <li><strong>Replay buffer:</strong> SAC reuses all past experience; PPO discards data after ~10 epochs</li>
+        <li><strong>Continuous updates:</strong> SAC can update after every timestep; PPO requires batches</li>
+        <li><strong>Off-policy:</strong> SAC uses highly off-policy data; PPO is limited to near-on-policy</li>
+    </ul>
+    <p>However, PPO is more stable and easier to tune, making it preferred for simulation where samples are cheap.</p>
+
+    <h3>Q6: How does the "min" operation in the PPO objective ensure we're maximizing a lower bound?</h3>
+    <p><strong>Answer:</strong> The min operation ensures that clipping never makes the objective better than the unclipped version. Consider the case where advantage is negative: if the policy accidentally increases probability on a bad action, clipping the weight to a higher value would make the (negative) objective term less negative, which is "better" from an optimization perspective but wrong. By taking the minimum, we ensure the optimizer can't exploit clipping to artificially improve the objective. This guarantees we're maximizing a lower bound on the true surrogate objective.</p>
+
+    <div class="nav-links">
+        <a href="lecture_04_actor_critic.html">&larr; Previous: Actor-Critic Methods</a>
+        <a href="lecture_06_q_learning.html">Next: Q-Learning &rarr;</a>
+    </div>
+
+</body>
+</html>

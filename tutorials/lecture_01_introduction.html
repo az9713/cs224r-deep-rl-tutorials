@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 1: Introduction to Deep Reinforcement Learning | CS224R Spring 2025</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root {
+            --primary-color: #8B0000;
+            --secondary-color: #2c3e50;
+            --accent-color: #e74c3c;
+            --background-color: #f8f9fa;
+            --card-background: #ffffff;
+            --text-color: #333333;
+            --border-color: #dee2e6;
+            --code-background: #f4f4f4;
+            --highlight-yellow: #fff3cd;
+            --highlight-green: #d4edda;
+            --highlight-blue: #cce5ff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            color: var(--text-color);
+            background-color: var(--background-color);
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 40px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        header .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        header .meta {
+            margin-top: 15px;
+            font-size: 0.95em;
+            opacity: 0.8;
+        }
+
+        nav.toc {
+            background: var(--card-background);
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        nav.toc h2 {
+            color: var(--primary-color);
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--primary-color);
+        }
+
+        nav.toc ul {
+            list-style: none;
+            columns: 2;
+        }
+
+        nav.toc li {
+            margin: 8px 0;
+        }
+
+        nav.toc a {
+            color: var(--secondary-color);
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+
+        nav.toc a:hover {
+            color: var(--primary-color);
+        }
+
+        section {
+            background: var(--card-background);
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            color: var(--primary-color);
+            font-size: 1.8em;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid var(--primary-color);
+        }
+
+        h3 {
+            color: var(--secondary-color);
+            font-size: 1.4em;
+            margin: 25px 0 15px 0;
+        }
+
+        h4 {
+            color: var(--accent-color);
+            font-size: 1.2em;
+            margin: 20px 0 10px 0;
+        }
+
+        p {
+            margin-bottom: 15px;
+            text-align: justify;
+        }
+
+        .definition-box {
+            background: linear-gradient(to right, var(--highlight-blue), #f8f9fa);
+            border-left: 5px solid #007bff;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 0 10px 10px 0;
+        }
+
+        .definition-box h4 {
+            color: #007bff;
+            margin-top: 0;
+        }
+
+        .intuition-box {
+            background: linear-gradient(to right, var(--highlight-green), #f8f9fa);
+            border-left: 5px solid #28a745;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 0 10px 10px 0;
+        }
+
+        .intuition-box h4 {
+            color: #28a745;
+            margin-top: 0;
+        }
+
+        .warning-box {
+            background: linear-gradient(to right, var(--highlight-yellow), #f8f9fa);
+            border-left: 5px solid #ffc107;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 0 10px 10px 0;
+        }
+
+        .warning-box h4 {
+            color: #856404;
+            margin-top: 0;
+        }
+
+        .key-takeaway {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+        }
+
+        .key-takeaway h4 {
+            color: white;
+            margin-top: 0;
+        }
+
+        .math-block {
+            background: #f8f9fa;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            overflow-x: auto;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+
+        .example-box {
+            background: #fff;
+            border: 2px solid var(--primary-color);
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+        }
+
+        .example-box h4 {
+            color: var(--primary-color);
+            margin-top: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        ul, ol {
+            margin: 15px 0 15px 30px;
+        }
+
+        li {
+            margin: 8px 0;
+        }
+
+        code {
+            background: var(--code-background);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', monospace;
+        }
+
+        pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 20px;
+            border-radius: 10px;
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+
+        .algorithm-box {
+            background: #f8f9fa;
+            border: 2px solid var(--secondary-color);
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+        }
+
+        .algorithm-box h4 {
+            color: var(--secondary-color);
+            margin-top: 0;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--secondary-color);
+        }
+
+        .comparison-table th {
+            background: var(--secondary-color);
+        }
+
+        .homework-section {
+            background: linear-gradient(to right, #ffecd2, #fcb69f);
+            padding: 25px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .homework-section h3 {
+            color: #c0392b;
+        }
+
+        .interview-section {
+            background: linear-gradient(to right, #a8edea, #fed6e3);
+            padding: 25px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .interview-section h3 {
+            color: #2c3e50;
+        }
+
+        .answer {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #28a745;
+        }
+
+        .question {
+            font-weight: bold;
+            color: var(--secondary-color);
+            margin: 15px 0 10px 0;
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            margin-top: 30px;
+        }
+
+        @media (max-width: 768px) {
+            nav.toc ul {
+                columns: 1;
+            }
+
+            header h1 {
+                font-size: 1.8em;
+            }
+
+            body {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Lecture 1: Introduction to Deep Reinforcement Learning</h1>
+        <div class="subtitle">CS224R: Deep Reinforcement Learning - Stanford University, Spring 2025</div>
+        <div class="meta">
+            <strong>Instructor:</strong> Chelsea Finn |
+            <strong>Topics:</strong> RL Fundamentals, MDPs, Policies, Value Functions
+        </div>
+    </header>
+
+    <nav class="toc">
+        <h2>Table of Contents</h2>
+        <ul>
+            <li><a href="#overview">1. Course Overview</a></li>
+            <li><a href="#why-rl">2. Why Study Deep RL?</a></li>
+            <li><a href="#rl-vs-sl">3. RL vs. Supervised Learning</a></li>
+            <li><a href="#mdp">4. Markov Decision Processes</a></li>
+            <li><a href="#states-observations">5. States vs. Observations</a></li>
+            <li><a href="#policies">6. Policies and Behavior</a></li>
+            <li><a href="#objective">7. The RL Objective</a></li>
+            <li><a href="#value-functions">8. Value Functions</a></li>
+            <li><a href="#algorithm-types">9. Types of RL Algorithms</a></li>
+            <li><a href="#key-takeaways">10. Key Takeaways</a></li>
+            <li><a href="#homework">11. Homework Problems</a></li>
+            <li><a href="#interview">12. Interview Questions</a></li>
+        </ul>
+    </nav>
+
+    <section id="overview">
+        <h2>1. Course Overview</h2>
+
+        <h3>1.1 What is Deep Reinforcement Learning?</h3>
+        <p>Deep Reinforcement Learning (Deep RL) combines two powerful paradigms:</p>
+        <ul>
+            <li><strong>Reinforcement Learning (RL):</strong> A framework for sequential decision-making where an agent learns to take actions to maximize cumulative rewards</li>
+            <li><strong>Deep Learning:</strong> Using deep neural networks to approximate complex functions (policies, value functions, models)</li>
+        </ul>
+
+        <div class="definition-box">
+            <h4>Definition: Sequential Decision-Making</h4>
+            <p>A problem where a system needs to make multiple decisions based on a stream of information, following a cycle of: <strong>observe → act → observe → act → ...</strong></p>
+        </div>
+
+        <h3>1.2 Course Topics</h3>
+        <table>
+            <tr>
+                <th>Category</th>
+                <th>Topics Covered</th>
+            </tr>
+            <tr>
+                <td>Learning Paradigms</td>
+                <td>Imitation Learning, Online RL, Offline RL</td>
+            </tr>
+            <tr>
+                <td>Algorithm Types</td>
+                <td>Model-Free RL, Model-Based RL</td>
+            </tr>
+            <tr>
+                <td>Generalization</td>
+                <td>Multi-Task RL, Meta-RL, Goal-Conditioned RL</td>
+            </tr>
+            <tr>
+                <td>Applications</td>
+                <td>Robotics, Language Models (RLHF), Control</td>
+            </tr>
+        </table>
+
+        <h3>1.3 Prerequisites</h3>
+        <ul>
+            <li><strong>Machine Learning (CS229 or equivalent):</strong> SGD, cross-validation, probability theory, calculus</li>
+            <li><strong>Deep Learning:</strong> Backpropagation, neural networks, sequence models, PyTorch</li>
+            <li><strong>Basic RL:</strong> Sutton & Barto textbook or CS221 introductory material</li>
+        </ul>
+    </section>
+
+    <section id="why-rl">
+        <h2>2. Why Study Deep Reinforcement Learning?</h2>
+
+        <h3>2.1 Going Beyond Supervised Learning</h3>
+        <p>Many real-world problems cannot be formulated as simple \((x, y)\) input-output pairs:</p>
+
+        <div class="example-box">
+            <h4>Example: Music Recommendation (Spotify)</h4>
+            <p>When recommending a song, the recommendation has <strong>consequences</strong>:</p>
+            <ul>
+                <li>Shouldn't recommend the same song twice in a row</li>
+                <li>May want to stay within the same genre</li>
+                <li>User preferences evolve based on what's played</li>
+            </ul>
+            <p>RL provides a framework for reasoning about these consequences and optimizing behavior accordingly.</p>
+        </div>
+
+        <h3>2.2 When Direct Supervision Isn't Available</h3>
+        <p>Consider a coding assistant like Cursor or Copilot:</p>
+        <ul>
+            <li>User feedback ("good job" or "poor job") is <strong>indirect supervision</strong></li>
+            <li>This isn't the output itself—it's a signal about output quality</li>
+            <li>RL can learn from any objective, not just accuracy</li>
+        </ul>
+
+        <h3>2.3 Real-World Applications</h3>
+
+        <h4>Robotics</h4>
+        <ul>
+            <li><strong>Legged Locomotion:</strong> Unitree robots, Boston Dynamics-style humanoids trained with RL in simulation then transferred to the real world</li>
+            <li><strong>Manipulation:</strong> Physical Intelligence's π0, Google Gemini Robotics for tasks like folding laundry and origami</li>
+        </ul>
+
+        <h4>Game Playing</h4>
+        <ul>
+            <li><strong>AlphaGo (DeepMind):</strong> Defeated world champion Lee Sedol in Go</li>
+            <li><strong>Move 37:</strong> Discovered novel strategies that surprised human experts—demonstrating RL's ability to discover new solutions</li>
+        </ul>
+
+        <h4>Language Models</h4>
+        <ul>
+            <li>Nearly all modern LLMs use RL for post-training (RLHF - Reinforcement Learning from Human Feedback)</li>
+            <li>Critical for advanced reasoning capabilities</li>
+        </ul>
+
+        <h4>Other Domains</h4>
+        <ul>
+            <li><strong>Traffic Control:</strong> Optimizing vehicle flow on roads</li>
+            <li><strong>Generative Models:</strong> Training image models to better follow prompts</li>
+            <li><strong>Chip Design:</strong> Used in Google's production TPU chips</li>
+        </ul>
+
+        <div class="intuition-box">
+            <h4>Intuition: Why RL Matters for Intelligence</h4>
+            <p>RL enables the ability to <strong>get better with practice</strong>—a fundamental aspect of intelligence. Unlike supervised learning, which merely mimics data, RL can <strong>discover new solutions</strong> through experimentation. This could be crucial for scientific discovery, drug design, and other domains requiring novel solutions.</p>
+        </div>
+    </section>
+
+    <section id="rl-vs-sl">
+        <h2>3. Reinforcement Learning vs. Supervised Learning</h2>
+
+        <table class="comparison-table">
+            <tr>
+                <th>Aspect</th>
+                <th>Supervised Learning</th>
+                <th>Reinforcement Learning</th>
+            </tr>
+            <tr>
+                <td><strong>Data Format</strong></td>
+                <td>Labeled pairs \(\{(x_i, y_i)\}\)</td>
+                <td>Trajectories \((s_1, a_1, s_2, a_2, \ldots)\)</td>
+            </tr>
+            <tr>
+                <td><strong>Goal</strong></td>
+                <td>Learn \(f(x) \approx y\)</td>
+                <td>Learn policy \(\pi(a|s)\)</td>
+            </tr>
+            <tr>
+                <td><strong>Feedback</strong></td>
+                <td>Direct supervision (correct answer)</td>
+                <td>Indirect (rewards, experience)</td>
+            </tr>
+            <tr>
+                <td><strong>Data Distribution</strong></td>
+                <td>i.i.d. (independent, identically distributed)</td>
+                <td>Non-i.i.d. (actions affect future observations)</td>
+            </tr>
+            <tr>
+                <td><strong>Notation</strong></td>
+                <td>Input \(x\), Output \(y\)</td>
+                <td>State \(s\), Action \(a\)</td>
+            </tr>
+        </table>
+
+        <div class="warning-box">
+            <h4>Critical Difference: Non-i.i.d. Data</h4>
+            <p>In RL, the data distribution depends on the policy being learned. Taking action \(a\) affects what states you see next. This creates a feedback loop between the learning algorithm and the data it collects—a fundamental challenge that doesn't exist in supervised learning.</p>
+        </div>
+
+        <h3>3.1 Types of Behavior</h3>
+        <p>The policy \(\pi(a|s)\) can represent many types of behavior:</p>
+        <ul>
+            <li><strong>Motor Control:</strong> Robot arm movements, legged locomotion</li>
+            <li><strong>Dialogue:</strong> Chatbot responses</li>
+            <li><strong>Game Playing:</strong> Chess moves, Go strategies</li>
+            <li><strong>Navigation:</strong> Autonomous driving, web browsing agents</li>
+        </ul>
+    </section>
+
+    <section id="mdp">
+        <h2>4. Markov Decision Processes (MDPs)</h2>
+
+        <h3>4.1 Core Components</h3>
+
+        <div class="definition-box">
+            <h4>Definition: Markov Decision Process (MDP)</h4>
+            <p>An MDP is defined by the tuple \((\mathcal{S}, \mathcal{A}, p, r, p_0)\):</p>
+            <ul>
+                <li>\(\mathcal{S}\): State space</li>
+                <li>\(\mathcal{A}\): Action space</li>
+                <li>\(p(s_{t+1}|s_t, a_t)\): Transition dynamics (unknown to agent)</li>
+                <li>\(r(s, a)\): Reward function</li>
+                <li>\(p(s_1)\) or \(p_0\): Initial state distribution</li>
+            </ul>
+        </div>
+
+        <h3>4.2 Key Terminology</h3>
+
+        <table>
+            <tr>
+                <th>Symbol</th>
+                <th>Name</th>
+                <th>Description</th>
+            </tr>
+            <tr>
+                <td>\(s_t\)</td>
+                <td>State</td>
+                <td>Complete description of the world at time \(t\)</td>
+            </tr>
+            <tr>
+                <td>\(o_t\)</td>
+                <td>Observation</td>
+                <td>Partial information about the state (used in POMDPs)</td>
+            </tr>
+            <tr>
+                <td>\(a_t\)</td>
+                <td>Action</td>
+                <td>Decision taken at time \(t\)</td>
+            </tr>
+            <tr>
+                <td>\(\tau\)</td>
+                <td>Trajectory</td>
+                <td>Sequence \((s_1, a_1, s_2, a_2, \ldots, s_T, a_T)\)</td>
+            </tr>
+            <tr>
+                <td>\(r(s, a)\)</td>
+                <td>Reward</td>
+                <td>Scalar feedback indicating quality of state-action pair</td>
+            </tr>
+            <tr>
+                <td>\(\pi(a|s)\)</td>
+                <td>Policy</td>
+                <td>Probability distribution over actions given state</td>
+            </tr>
+        </table>
+
+        <h3>4.3 The Markov Property</h3>
+
+        <div class="math-block">
+            $$p(s_{t+1} | s_t, a_t, s_{t-1}, a_{t-1}, \ldots, s_1, a_1) = p(s_{t+1} | s_t, a_t)$$
+        </div>
+
+        <div class="intuition-box">
+            <h4>Intuition: What Does Markov Mean?</h4>
+            <p>The Markov property states that the future is <strong>conditionally independent of the past given the present</strong>. In other words, if you know the current state \(s_t\), knowing the history \((s_1, a_1, \ldots, s_{t-1}, a_{t-1})\) provides no additional information about \(s_{t+1}\).</p>
+            <p>Think of it like a physics simulation: if you know the current positions and velocities of all objects, you don't need to know how they got there to predict where they'll be next.</p>
+        </div>
+
+        <div class="example-box">
+            <h4>Example: Robot Hanging a Towel</h4>
+            <ul>
+                <li><strong>State \(s\):</strong> RGB images, joint positions, joint velocities</li>
+                <li><strong>Action \(a\):</strong> Commanded next joint position (e.g., move from 90° to 92°)</li>
+                <li><strong>Trajectory \(\tau\):</strong> 10-second sequence at 20 Hz → \(T = 200\) timesteps</li>
+                <li><strong>Reward \(r(s,a)\):</strong>
+                    \[r(s,a) = \begin{cases} 1 & \text{if towel is on hook in state } s \\ 0 & \text{otherwise} \end{cases}\]
+                </li>
+            </ul>
+        </div>
+
+        <div class="example-box">
+            <h4>Example: Chatbot</h4>
+            <ul>
+                <li><strong>Observation \(o\):</strong> User's most recent message</li>
+                <li><strong>Action \(a\):</strong> Chatbot's response (sentence/paragraph)</li>
+                <li><strong>Trajectory \(\tau\):</strong> Variable-length conversation trace</li>
+                <li><strong>Reward \(r(s,a)\):</strong>
+                    \[r(s,a) = \begin{cases} +1 & \text{if user upvotes} \\ -10 & \text{if user downvotes} \\ 0 & \text{no feedback} \end{cases}\]
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <section id="states-observations">
+        <h2>5. States vs. Observations</h2>
+
+        <h3>5.1 When is State Available?</h3>
+        <p>A <strong>state</strong> contains all information needed to predict the future (satisfies Markov property). An <strong>observation</strong> may only capture partial information.</p>
+
+        <div class="math-block">
+            <p><strong>With full state:</strong></p>
+            $$s_{t+1} \perp s_{t-1} \mid s_t, a_t$$
+            <p>(Next state is independent of past states given current state and action)</p>
+        </div>
+
+        <div class="math-block">
+            <p><strong>With observations only:</strong></p>
+            $$o_{t+1} \not\perp o_{t-1} \mid o_t, a_t$$
+            <p>(Past observations may contain useful information not in current observation)</p>
+        </div>
+
+        <h3>5.2 Partially Observable MDPs (POMDPs)</h3>
+        <p>When we only have observations, we're dealing with a Partially Observable MDP:</p>
+        <ul>
+            <li>The true state \(s_t\) exists but is hidden</li>
+            <li>We only observe \(o_t = f(s_t)\), some function of the state</li>
+            <li>Must use history of observations to infer state information</li>
+        </ul>
+
+        <div class="example-box">
+            <h4>Example: Autonomous Driving</h4>
+            <p><strong>Why observations, not states?</strong></p>
+            <ul>
+                <li>LiDAR and cameras give current depth/image—but not velocities of other cars</li>
+                <li>Knowing if a car is stationary vs. moving at 60 mph is crucial for predicting the future</li>
+                <li><strong>Solution:</strong> Use a history of observations (e.g., 3-second window) to infer velocities</li>
+            </ul>
+        </div>
+
+        <div class="example-box">
+            <h4>Example: Tactile Sensors in Robotics</h4>
+            <p>Tactile sensors provide very little information when not in contact. Consider this sequence:</p>
+            <ol>
+                <li>\(o_1\): Make contact (feel pressure)</li>
+                <li>\(o_2\): Lose contact (feel nothing)</li>
+                <li>\(o_3\): Make contact again</li>
+            </ol>
+            <p>Observation \(o_2\) alone tells you almost nothing about the current state. But \(o_1\) contains valuable information about where objects are located. Thus \(o_3\) is not independent of \(o_1\) even when conditioned on \(o_2\).</p>
+        </div>
+
+        <h3>5.3 Practical Approach</h3>
+        <p>In practice, to handle observations:</p>
+        <ol>
+            <li>Stack multiple past observations as input to your policy</li>
+            <li>Use sequence models (RNNs, Transformers) to process observation history</li>
+            <li>The policy becomes \(\pi(a_t | o_{t-m}, \ldots, o_t)\) for some window \(m\)</li>
+        </ol>
+
+        <div class="warning-box">
+            <h4>Trade-off: History Length</h4>
+            <p>Using more history captures more information but:</p>
+            <ul>
+                <li>Increases memory requirements (GPU memory)</li>
+                <li>Makes the learning problem harder</li>
+                <li>Increases computation time</li>
+            </ul>
+            <p>Often approximate as state even with slight information loss to simplify the algorithm.</p>
+        </div>
+    </section>
+
+    <section id="policies">
+        <h2>6. Policies and Behavior Representation</h2>
+
+        <h3>6.1 What is a Policy?</h3>
+
+        <div class="definition-box">
+            <h4>Definition: Policy</h4>
+            <p>A policy \(\pi_\theta(a|s)\) is a mapping from states to a probability distribution over actions, parameterized by \(\theta\) (typically neural network weights).</p>
+        </div>
+
+        <div class="math-block">
+            $$\pi_\theta : \mathcal{S} \rightarrow \Delta(\mathcal{A})$$
+            <p>where \(\Delta(\mathcal{A})\) denotes the set of probability distributions over action space \(\mathcal{A}\)</p>
+        </div>
+
+        <h3>6.2 Policy Architectures</h3>
+        <p>Policies can be implemented as various neural network architectures:</p>
+        <ul>
+            <li><strong>Convolutional Neural Networks (CNNs):</strong> For image-based states (robotics, games)</li>
+            <li><strong>Fully Connected Networks (MLPs):</strong> For low-dimensional state vectors</li>
+            <li><strong>Transformers:</strong> For sequence data, language models</li>
+            <li><strong>Recurrent Networks (RNNs/LSTMs):</strong> For observation histories in POMDPs</li>
+        </ul>
+
+        <h3>6.3 Policy Execution (Rollouts)</h3>
+
+        <div class="algorithm-box">
+            <h4>Algorithm: Policy Rollout</h4>
+            <pre>
+1. Initialize: Sample initial state s₁ ~ p(s₁)
+2. For t = 1 to T:
+   a. Sample action: aₜ ~ π_θ(·|sₜ)
+   b. Execute action aₜ in environment
+   c. Observe next state: sₜ₊₁ ~ p(·|sₜ, aₜ)
+   d. (Optionally) Observe reward: rₜ = r(sₜ, aₜ)
+3. Return trajectory: τ = (s₁, a₁, s₂, a₂, ..., s_T, a_T)
+            </pre>
+        </div>
+
+        <p>The result is called a <strong>trajectory</strong>, <strong>rollout</strong>, or <strong>episode</strong>.</p>
+
+        <h3>6.4 Why Stochastic Policies?</h3>
+
+        <div class="intuition-box">
+            <h4>Two Key Reasons for Stochastic Policies</h4>
+            <ol>
+                <li><strong>Exploration:</strong> To learn effectively, the agent must try different actions. A deterministic policy would always take the same action, preventing discovery of better strategies. Stochasticity enables trying different approaches to find what works best.</li>
+                <li><strong>Modeling Stochastic Behavior:</strong> When learning from data collected by humans or other systems, the demonstrated behavior may vary. A stochastic policy can represent this diversity—it's a <strong>generative model over actions</strong>.</li>
+            </ol>
+        </div>
+
+        <h3>6.5 Handling Observations</h3>
+        <p>For POMDPs with observations instead of states:</p>
+
+        <div class="math-block">
+            $$\pi_\theta(a_t | o_{t-m}, o_{t-m+1}, \ldots, o_t)$$
+        </div>
+
+        <p>Give the policy a window of \(m\) past observations. This can be processed by:</p>
+        <ul>
+            <li>Concatenating observations into a single input vector</li>
+            <li>Using a sequence model (Transformer, LSTM)</li>
+            <li>Learning a latent state representation from observation history</li>
+        </ul>
+    </section>
+
+    <section id="objective">
+        <h2>7. The Reinforcement Learning Objective</h2>
+
+        <h3>7.1 Trajectory Distribution</h3>
+        <p>Given a policy \(\pi_\theta\), the probability of a trajectory is:</p>
+
+        <div class="math-block">
+            $$p_\theta(\tau) = p(s_1) \prod_{t=1}^{T} \pi_\theta(a_t | s_t) \cdot p(s_{t+1} | s_t, a_t)$$
+        </div>
+
+        <div class="intuition-box">
+            <h4>Breaking Down the Trajectory Probability</h4>
+            <ul>
+                <li>\(p(s_1)\): Probability of starting in state \(s_1\) (initial conditions)</li>
+                <li>\(\pi_\theta(a_t | s_t)\): Probability the policy selects action \(a_t\) in state \(s_t\)</li>
+                <li>\(p(s_{t+1} | s_t, a_t)\): Probability of transitioning to \(s_{t+1}\) (environment dynamics)</li>
+            </ul>
+            <p>The trajectory probability is the product of all these terms because each step is conditionally independent given the previous state and action (Markov property).</p>
+        </div>
+
+        <h3>7.2 The RL Objective</h3>
+
+        <div class="definition-box">
+            <h4>Definition: RL Objective (Return Maximization)</h4>
+            <p>Find policy parameters \(\theta^*\) that maximize expected cumulative reward:</p>
+            <div class="math-block">
+                $$\theta^* = \arg\max_\theta \mathbb{E}_{\tau \sim p_\theta(\tau)} \left[ \sum_{t=1}^{T} r(s_t, a_t) \right]$$
+            </div>
+        </div>
+
+        <p>Sometimes written more compactly as:</p>
+        <div class="math-block">
+            $$\theta^* = \arg\max_\theta J(\theta) \quad \text{where} \quad J(\theta) = \mathbb{E}_{\tau \sim p_\theta(\tau)} \left[ R(\tau) \right]$$
+        </div>
+        <p>and \(R(\tau) = \sum_{t=1}^{T} r(s_t, a_t)\) is the <strong>return</strong> (total reward) of trajectory \(\tau\).</p>
+
+        <h3>7.3 Sources of Stochasticity</h3>
+        <p>Why do we need an expectation? The return \(R(\tau)\) is random due to:</p>
+        <ol>
+            <li><strong>Stochastic Environment:</strong> Dynamics \(p(s_{t+1}|s_t, a_t)\) are probabilistic</li>
+            <li><strong>Stochastic Policy:</strong> The policy \(\pi_\theta(a|s)\) samples actions</li>
+            <li><strong>Random Initial State:</strong> \(s_1 \sim p(s_1)\) may vary</li>
+        </ol>
+
+        <div class="example-box">
+            <h4>Example: Autonomous Driving Stochasticity</h4>
+            <ul>
+                <li><strong>Environment:</strong> Other cars behave unpredictably</li>
+                <li><strong>Policy:</strong> Your car might not make the exact same decision every time</li>
+                <li><strong>Initial state:</strong> Traffic conditions vary each trip</li>
+            </ul>
+        </div>
+
+        <h3>7.4 Discounted Returns</h3>
+        <p>Often we care more about near-term rewards than far-future rewards. The <strong>discounted return</strong> uses discount factor \(\gamma \in (0, 1]\):</p>
+
+        <div class="math-block">
+            $$J(\theta) = \mathbb{E}_{\tau \sim p_\theta(\tau)} \left[ \sum_{t=1}^{T} \gamma^{t-1} r(s_t, a_t) \right]$$
+        </div>
+
+        <div class="intuition-box">
+            <h4>Intuition: Discount Factor \(\gamma\)</h4>
+            <ul>
+                <li>\(\gamma = 1\): Undiscounted—care equally about all future rewards</li>
+                <li>\(\gamma = 0.99\): Mild discounting—slight preference for sooner rewards</li>
+                <li>\(\gamma = 0.9\): Moderate discounting—rewards 10 steps away worth ~35% as much</li>
+                <li>\(\gamma \to 0\): Myopic/greedy—only care about immediate reward</li>
+            </ul>
+            <p><strong>Why discount?</strong></p>
+            <ol>
+                <li>Mathematical convenience: ensures infinite sums converge</li>
+                <li>Models uncertainty about the future</li>
+                <li>Reflects real-world time preference (money today > money tomorrow)</li>
+            </ol>
+        </div>
+
+        <h3>7.5 Key Challenge</h3>
+        <div class="warning-box">
+            <h4>The RL Optimization Challenge</h4>
+            <p>Unlike supervised learning where we minimize a loss over fixed data, in RL:</p>
+            <ul>
+                <li>The objective involves an <strong>expectation over trajectories</strong></li>
+                <li>The trajectory distribution \(p_\theta(\tau)\) <strong>depends on \(\theta\)</strong></li>
+                <li>We can't directly compute \(\nabla_\theta J(\theta)\) because dynamics \(p(s_{t+1}|s_t,a_t)\) are unknown</li>
+            </ul>
+            <p>Much of this course is about clever ways to optimize this objective despite these challenges!</p>
+        </div>
+    </section>
+
+    <section id="value-functions">
+        <h2>8. Value Functions</h2>
+
+        <h3>8.1 State Value Function</h3>
+
+        <div class="definition-box">
+            <h4>Definition: Value Function \(V^\pi(s)\)</h4>
+            <p>The expected cumulative reward starting from state \(s\) and following policy \(\pi\) thereafter:</p>
+            <div class="math-block">
+                $$V^\pi(s) = \mathbb{E}_{\tau \sim p_\pi(\tau | s_1 = s)} \left[ \sum_{t=1}^{T} \gamma^{t-1} r(s_t, a_t) \right]$$
+            </div>
+        </div>
+
+        <div class="intuition-box">
+            <h4>Intuition: What Does \(V^\pi(s)\) Tell Us?</h4>
+            <p>\(V^\pi(s)\) answers: "If I'm in state \(s\) and I follow policy \(\pi\) from now on, how much total reward can I expect to accumulate?"</p>
+            <p>Higher \(V^\pi(s)\) means state \(s\) is more valuable under policy \(\pi\).</p>
+        </div>
+
+        <h3>8.2 State-Action Value Function (Q-Function)</h3>
+
+        <div class="definition-box">
+            <h4>Definition: Q-Function \(Q^\pi(s, a)\)</h4>
+            <p>The expected cumulative reward starting from state \(s\), taking action \(a\), then following policy \(\pi\):</p>
+            <div class="math-block">
+                $$Q^\pi(s, a) = \mathbb{E}_{\tau \sim p_\pi(\tau | s_1 = s, a_1 = a)} \left[ \sum_{t=1}^{T} \gamma^{t-1} r(s_t, a_t) \right]$$
+            </div>
+        </div>
+
+        <div class="intuition-box">
+            <h4>Intuition: \(V^\pi\) vs \(Q^\pi\)</h4>
+            <ul>
+                <li>\(V^\pi(s)\): "How good is it to <em>be</em> in state \(s\)?"</li>
+                <li>\(Q^\pi(s, a)\): "How good is it to <em>take action \(a\)</em> in state \(s\)?"</li>
+            </ul>
+            <p>The Q-function lets us evaluate actions that might differ from what \(\pi\) would normally choose—crucial for policy improvement!</p>
+        </div>
+
+        <h3>8.3 Relationship Between V and Q</h3>
+
+        <div class="math-block">
+            $$V^\pi(s) = \mathbb{E}_{a \sim \pi(\cdot|s)}[Q^\pi(s, a)] = \sum_a \pi(a|s) Q^\pi(s, a)$$
+        </div>
+
+        <p>The value of a state is the expected Q-value over actions chosen by the policy.</p>
+
+        <h3>8.4 Why Value Functions Matter</h3>
+        <p>Value functions are central to many RL algorithms because they help answer:</p>
+        <ul>
+            <li><strong>Evaluation:</strong> How good is my current policy?</li>
+            <li><strong>Improvement:</strong> Which actions are better than what I currently do?</li>
+            <li><strong>Credit Assignment:</strong> Which past actions led to good/bad outcomes?</li>
+        </ul>
+    </section>
+
+    <section id="algorithm-types">
+        <h2>9. Types of RL Algorithms</h2>
+
+        <p>All algorithms aim to solve the same objective, but make different trade-offs:</p>
+
+        <div class="math-block">
+            $$\theta^* = \arg\max_\theta \mathbb{E}_{\tau \sim p_\theta(\tau)} \left[ \sum_{t=1}^{T} r(s_t, a_t) \right]$$
+        </div>
+
+        <table>
+            <tr>
+                <th>Algorithm Type</th>
+                <th>Key Idea</th>
+                <th>Examples</th>
+            </tr>
+            <tr>
+                <td><strong>Imitation Learning</strong></td>
+                <td>Mimic a policy that achieves high reward (learn from demonstrations)</td>
+                <td>Behavioral Cloning, DAgger</td>
+            </tr>
+            <tr>
+                <td><strong>Policy Gradients</strong></td>
+                <td>Directly differentiate the objective w.r.t. \(\theta\)</td>
+                <td>REINFORCE, PPO, TRPO</td>
+            </tr>
+            <tr>
+                <td><strong>Actor-Critic</strong></td>
+                <td>Estimate value of current policy, use it to improve policy</td>
+                <td>A2C, A3C, SAC</td>
+            </tr>
+            <tr>
+                <td><strong>Value-Based</strong></td>
+                <td>Estimate value of optimal policy, derive policy from it</td>
+                <td>DQN, Double DQN</td>
+            </tr>
+            <tr>
+                <td><strong>Model-Based</strong></td>
+                <td>Learn the dynamics model, use it for planning/improvement</td>
+                <td>Dreamer, MBPO, MuZero</td>
+            </tr>
+        </table>
+
+        <h3>9.1 Why So Many Algorithms?</h3>
+
+        <div class="intuition-box">
+            <h4>Trade-offs in Algorithm Design</h4>
+            <table>
+                <tr>
+                    <th>Consideration</th>
+                    <th>Different Algorithms Excel When...</th>
+                </tr>
+                <tr>
+                    <td>Data Collection Cost</td>
+                    <td>Simulator (cheap) vs. Real robot (expensive)</td>
+                </tr>
+                <tr>
+                    <td>Supervision Available</td>
+                    <td>Demonstrations available vs. Only sparse rewards</td>
+                </tr>
+                <tr>
+                    <td>Stability vs. Efficiency</td>
+                    <td>Need reliable training vs. Need fast learning</td>
+                </tr>
+                <tr>
+                    <td>Action Space</td>
+                    <td>Discrete (games) vs. Continuous (robotics)</td>
+                </tr>
+                <tr>
+                    <td>Model Learnability</td>
+                    <td>Simple dynamics (physics) vs. Complex (human behavior)</td>
+                </tr>
+            </table>
+        </div>
+
+        <p>Unlike supervised learning where SGD "just works," RL requires choosing the right algorithm for your problem setting!</p>
+    </section>
+
+    <section id="key-takeaways">
+        <h2>10. Key Takeaways for Exams</h2>
+
+        <div class="key-takeaway">
+            <h4>Must-Know Definitions</h4>
+            <ul>
+                <li><strong>State \(s_t\):</strong> Complete world description at time \(t\)</li>
+                <li><strong>Observation \(o_t\):</strong> Partial information (POMDP setting)</li>
+                <li><strong>Action \(a_t\):</strong> Decision at time \(t\)</li>
+                <li><strong>Policy \(\pi(a|s)\):</strong> Distribution over actions given state</li>
+                <li><strong>Trajectory \(\tau\):</strong> Sequence \((s_1, a_1, \ldots, s_T, a_T)\)</li>
+                <li><strong>Reward \(r(s,a)\):</strong> Scalar feedback signal</li>
+                <li><strong>Return \(R(\tau)\):</strong> Sum of rewards \(\sum_t r(s_t, a_t)\)</li>
+            </ul>
+        </div>
+
+        <div class="key-takeaway">
+            <h4>Must-Know Equations</h4>
+            <p><strong>Trajectory Probability:</strong></p>
+            $$p_\theta(\tau) = p(s_1) \prod_{t=1}^{T} \pi_\theta(a_t | s_t) \cdot p(s_{t+1} | s_t, a_t)$$
+
+            <p><strong>RL Objective:</strong></p>
+            $$\max_\theta \mathbb{E}_{\tau \sim p_\theta(\tau)} \left[ \sum_{t=1}^{T} \gamma^{t-1} r(s_t, a_t) \right]$$
+
+            <p><strong>Markov Property:</strong></p>
+            $$p(s_{t+1} | s_t, a_t, s_{t-1}, \ldots) = p(s_{t+1} | s_t, a_t)$$
+        </div>
+
+        <div class="key-takeaway">
+            <h4>Must-Know Concepts</h4>
+            <ol>
+                <li><strong>RL vs. SL:</strong> Non-i.i.d. data, indirect feedback, actions affect future states</li>
+                <li><strong>Markov Property:</strong> Future depends only on present, not past</li>
+                <li><strong>States vs. Observations:</strong> Full info vs. partial info; POMDPs need history</li>
+                <li><strong>Stochastic Policies:</strong> Enable exploration and model diverse behavior</li>
+                <li><strong>Discount Factor \(\gamma\):</strong> Trade-off between immediate and future rewards</li>
+                <li><strong>\(V^\pi(s)\):</strong> Expected return starting from \(s\), following \(\pi\)</li>
+                <li><strong>\(Q^\pi(s,a)\):</strong> Expected return starting from \(s\), taking \(a\), then following \(\pi\)</li>
+            </ol>
+        </div>
+    </section>
+
+    <section id="homework">
+        <h2>11. Homework Problems</h2>
+
+        <div class="homework-section">
+            <h3>Problem 1: MDP Formulation</h3>
+            <p class="question">Formulate the following scenarios as MDPs by specifying: state space, action space, transition dynamics (conceptually), and reward function.</p>
+
+            <p><strong>(a)</strong> A poker-playing agent</p>
+            <div class="answer">
+                <p><strong>Solution:</strong></p>
+                <ul>
+                    <li><strong>State:</strong> Cards in hand, community cards revealed, pot size, chip stacks, betting history, player position. Note: This is actually a POMDP since opponent cards are hidden.</li>
+                    <li><strong>Action:</strong> Fold, Check, Call, Raise (with amount)</li>
+                    <li><strong>Dynamics:</strong> Stochastic due to card deals, deterministic chip movement</li>
+                    <li><strong>Reward:</strong> +1 for winning hand (or chip differential), 0 otherwise; or sparse reward at end of game equal to final chip count minus initial</li>
+                </ul>
+            </div>
+
+            <p><strong>(b)</strong> A web browsing agent that books flights</p>
+            <div class="answer">
+                <p><strong>Solution:</strong></p>
+                <ul>
+                    <li><strong>Observation:</strong> Current webpage content (HTML/rendered), URL, user request</li>
+                    <li><strong>Action:</strong> Click element, type text, scroll, submit form</li>
+                    <li><strong>Dynamics:</strong> Mostly deterministic (webpage responses), some stochasticity (load times, dynamic content)</li>
+                    <li><strong>Reward:</strong> +1 if successfully books correct flight, -1 for booking wrong flight, small negative reward per action (encourages efficiency)</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="homework-section">
+            <h3>Problem 2: Trajectory Probability</h3>
+            <p class="question">Consider an MDP with 2 states \(\{A, B\}\) and 2 actions \(\{L, R\}\). Given:</p>
+            <ul>
+                <li>\(p(s_1 = A) = 0.6\), \(p(s_1 = B) = 0.4\)</li>
+                <li>Policy: \(\pi(L|A) = 0.7\), \(\pi(R|A) = 0.3\), \(\pi(L|B) = 0.4\), \(\pi(R|B) = 0.6\)</li>
+                <li>Dynamics: \(p(A|A,L) = 0.8\), \(p(B|A,L) = 0.2\), \(p(A|A,R) = 0.3\), etc.</li>
+            </ul>
+            <p>Calculate \(p(\tau)\) for trajectory \(\tau = (A, L, A, R, B)\).</p>
+
+            <div class="answer">
+                <p><strong>Solution:</strong></p>
+                <p>Using the trajectory probability formula:</p>
+                \[p(\tau) = p(s_1) \cdot \pi(a_1|s_1) \cdot p(s_2|s_1,a_1) \cdot \pi(a_2|s_2) \cdot p(s_3|s_2,a_2)\]
+                \[p(\tau) = p(A) \cdot \pi(L|A) \cdot p(A|A,L) \cdot \pi(R|A) \cdot p(B|A,R)\]
+                \[p(\tau) = 0.6 \times 0.7 \times 0.8 \times 0.3 \times 0.7 = 0.07056\]
+                <p>(assuming \(p(B|A,R) = 0.7\))</p>
+            </div>
+        </div>
+
+        <div class="homework-section">
+            <h3>Problem 3: Value Function Calculation</h3>
+            <p class="question">In a simple grid world, an agent receives reward +10 for reaching a goal state \(G\) and -1 for each step taken. The discount factor is \(\gamma = 0.9\). If the agent is 3 steps away from \(G\) and follows an optimal path, what is \(V^*(s)\) for the current state \(s\)?</p>
+
+            <div class="answer">
+                <p><strong>Solution:</strong></p>
+                <p>The agent will receive:</p>
+                <ul>
+                    <li>Step 1: reward = -1</li>
+                    <li>Step 2: reward = -1</li>
+                    <li>Step 3: reward = -1</li>
+                    <li>Reaching goal: reward = +10</li>
+                </ul>
+                \[V^*(s) = -1 + \gamma(-1) + \gamma^2(-1) + \gamma^3(10)\]
+                \[V^*(s) = -1 - 0.9 - 0.81 + 0.729 \times 10\]
+                \[V^*(s) = -1 - 0.9 - 0.81 + 7.29 = 4.58\]
+            </div>
+        </div>
+
+        <div class="homework-section">
+            <h3>Problem 4: Markov Property</h3>
+            <p class="question">Explain why a chatbot conversation is typically modeled as a POMDP rather than an MDP. What would constitute the "true state" that observations only partially reveal?</p>
+
+            <div class="answer">
+                <p><strong>Solution:</strong></p>
+                <p>A chatbot conversation is a POMDP because:</p>
+                <ol>
+                    <li><strong>Hidden state components:</strong>
+                        <ul>
+                            <li>User's true intent (they may not express it clearly)</li>
+                            <li>User's emotional state</li>
+                            <li>User's background knowledge</li>
+                            <li>Context not mentioned in current conversation</li>
+                        </ul>
+                    </li>
+                    <li><strong>Observations:</strong> Only the text messages exchanged</li>
+                    <li><strong>Why history matters:</strong> Earlier messages may reveal intent or context not present in the most recent message. For example, if a user first asks "How do I write a loop in Python?" and then says "That doesn't work," the second message alone is meaningless without the first.</li>
+                </ol>
+                <p>The "true state" would include: full conversation history, user's latent intent, user's satisfaction level, and any external context affecting the conversation.</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="interview">
+        <h2>12. Interview Questions</h2>
+
+        <div class="interview-section">
+            <h3>Conceptual Questions</h3>
+
+            <p class="question">Q1: What is the key difference between reinforcement learning and supervised learning?</p>
+            <div class="answer">
+                <p><strong>Strong Answer:</strong> Three key differences:</p>
+                <ol>
+                    <li><strong>Feedback type:</strong> SL has direct labels; RL has indirect reward signals that may be delayed or sparse</li>
+                    <li><strong>Data distribution:</strong> SL assumes i.i.d. data; in RL, the agent's actions affect future data distribution (non-i.i.d.)</li>
+                    <li><strong>Goal:</strong> SL minimizes prediction error; RL maximizes cumulative reward over time</li>
+                </ol>
+                <p>The non-i.i.d. nature is particularly important—it creates a feedback loop where learning changes the data distribution, which doesn't exist in SL.</p>
+            </div>
+
+            <p class="question">Q2: Explain the Markov property and why it's useful in RL.</p>
+            <div class="answer">
+                <p><strong>Strong Answer:</strong> The Markov property states that \(p(s_{t+1}|s_t, a_t, s_{t-1}, \ldots) = p(s_{t+1}|s_t, a_t)\)—the future is conditionally independent of the past given the present state and action.</p>
+                <p><strong>Why it's useful:</strong></p>
+                <ul>
+                    <li>Enables dynamic programming approaches (Bellman equations)</li>
+                    <li>Allows policies to depend only on current state, not full history</li>
+                    <li>Makes the problem tractable—don't need to track entire history</li>
+                </ul>
+                <p>When violated (POMDPs), we must either use history or learn state representations, which is more complex.</p>
+            </div>
+
+            <p class="question">Q3: What is the discount factor \(\gamma\) and when would you use different values?</p>
+            <div class="answer">
+                <p><strong>Strong Answer:</strong> The discount factor \(\gamma \in (0, 1]\) weights future rewards relative to immediate rewards in the objective \(\sum_t \gamma^t r_t\).</p>
+                <ul>
+                    <li><strong>\(\gamma = 1\):</strong> Care equally about all future rewards. Use for finite-horizon tasks where you want to maximize total reward.</li>
+                    <li><strong>\(\gamma \approx 0.99\):</strong> Common choice. Slight preference for sooner rewards, ensures convergence in infinite-horizon settings.</li>
+                    <li><strong>\(\gamma \approx 0.9\):</strong> More myopic. Use when future is uncertain or when you want faster learning (at cost of long-term optimality).</li>
+                    <li><strong>Small \(\gamma\):</strong> Greedy behavior. Rarely used except for specific applications.</li>
+                </ul>
+                <p>Mathematically, \(\gamma < 1\) ensures the infinite sum converges and provides a natural "effective horizon" of roughly \(1/(1-\gamma)\) steps.</p>
+            </div>
+
+            <p class="question">Q4: What's the difference between \(V^\pi(s)\) and \(Q^\pi(s,a)\)? When would you use each?</p>
+            <div class="answer">
+                <p><strong>Strong Answer:</strong></p>
+                <ul>
+                    <li>\(V^\pi(s)\): Expected return from state \(s\) following policy \(\pi\). Tells you how good a state is.</li>
+                    <li>\(Q^\pi(s,a)\): Expected return from state \(s\), taking action \(a\), then following \(\pi\). Tells you how good an action is.</li>
+                </ul>
+                <p><strong>Use V when:</strong> You just need to evaluate a policy, or for actor-critic baselines.</p>
+                <p><strong>Use Q when:</strong> You want to improve the policy (by choosing actions with highest Q), or for value-based methods like DQN where the policy is implicit (\(\pi(s) = \arg\max_a Q(s,a)\)).</p>
+                <p>They're related by: \(V^\pi(s) = \mathbb{E}_{a \sim \pi}[Q^\pi(s,a)]\)</p>
+            </div>
+        </div>
+
+        <div class="interview-section">
+            <h3>Coding/Practical Questions</h3>
+
+            <p class="question">Q5: Implement a function that computes the probability of a trajectory given a tabular policy and transition model.</p>
+            <div class="answer">
+<pre>
+import numpy as np
+
+def trajectory_probability(trajectory, policy, transitions, initial_dist):
+    """
+    Args:
+        trajectory: List of (state, action) tuples
+        policy: Dict mapping state -> action -> probability
+        transitions: Dict mapping (state, action) -> next_state -> probability
+        initial_dist: Dict mapping state -> probability
+    Returns:
+        Probability of the trajectory
+    """
+    if len(trajectory) == 0:
+        return 1.0
+
+    # Initial state probability
+    s0, a0 = trajectory[0]
+    prob = initial_dist[s0]
+
+    # Policy and transition probabilities
+    for i, (s, a) in enumerate(trajectory):
+        # Probability of taking action a in state s
+        prob *= policy[s][a]
+
+        # Probability of transitioning to next state (if not last step)
+        if i < len(trajectory) - 1:
+            next_s = trajectory[i + 1][0]
+            prob *= transitions[(s, a)][next_s]
+
+    return prob
+</pre>
+            </div>
+
+            <p class="question">Q6: Design a reward function for training a dialogue agent. What are the trade-offs?</p>
+            <div class="answer">
+                <p><strong>Strong Answer:</strong> Several options with different trade-offs:</p>
+                <ol>
+                    <li><strong>Binary user feedback:</strong> +1 for thumbs up, -1 for thumbs down
+                        <ul>
+                            <li>Pro: Directly measures user satisfaction</li>
+                            <li>Con: Sparse, noisy, can be gamed</li>
+                        </ul>
+                    </li>
+                    <li><strong>Conversation length/engagement:</strong> Reward for longer conversations
+                        <ul>
+                            <li>Pro: Dense signal</li>
+                            <li>Con: Might incentivize wasting user's time</li>
+                        </ul>
+                    </li>
+                    <li><strong>Task completion:</strong> +1 if user's goal achieved
+                        <ul>
+                            <li>Pro: Aligned with utility</li>
+                            <li>Con: Hard to measure automatically</li>
+                        </ul>
+                    </li>
+                    <li><strong>Learned reward model (RLHF):</strong> Train a model to predict human preferences
+                        <ul>
+                            <li>Pro: Can capture nuanced quality</li>
+                            <li>Con: Reward hacking, distribution shift</li>
+                        </ul>
+                    </li>
+                </ol>
+                <p>In practice, modern systems use a combination, with RLHF being dominant for LLMs.</p>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <p>CS224R: Deep Reinforcement Learning | Stanford University | Spring 2025</p>
+        <p>Tutorial generated from lecture slides and transcript. For educational purposes.</p>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 16: Autonomous Reinforcement Learning - CS224R Deep RL</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1 {
+            color: #1a5276;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            color: #2471a3;
+            margin-top: 40px;
+            border-left: 4px solid #3498db;
+            padding-left: 15px;
+        }
+        h3 {
+            color: #1a5276;
+            margin-top: 30px;
+        }
+        h4 {
+            color: #2874a6;
+            margin-top: 25px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 5px solid #3498db;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 5px solid #f1c40f;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 5px solid #e74c3c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 5px solid #1abc9c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .algorithm {
+            background-color: #f4ecf7;
+            border-left: 5px solid #9b59b6;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .example {
+            background-color: #eafaf1;
+            border-left: 5px solid #27ae60;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background-color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background-color: #3498db;
+            color: white;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .homework-problem {
+            background-color: #fff3e6;
+            border: 2px solid #e67e22;
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+        }
+        .solution {
+            background-color: #e6ffe6;
+            border: 1px solid #27ae60;
+            padding: 15px;
+            margin-top: 10px;
+            border-radius: 5px;
+        }
+        .interview-question {
+            background-color: #e6f3ff;
+            border: 2px solid #2980b9;
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+        }
+        code {
+            background-color: #f8f8f8;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.95em;
+            border: 1px solid #e0e0e0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+        .toc {
+            background-color: #fff;
+            padding: 20px 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        .toc ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .toc > ul > li {
+            margin: 10px 0;
+        }
+        .toc ul ul {
+            padding-left: 25px;
+            margin-top: 5px;
+        }
+        .toc a {
+            color: #2471a3;
+            text-decoration: none;
+        }
+        .toc a:hover {
+            text-decoration: underline;
+        }
+        .diagram {
+            background-color: #fff;
+            border: 2px solid #3498db;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .diagram-caption {
+            font-style: italic;
+            color: #666;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-links">
+        <a href="lecture_15_hierarchical_rl.html">&larr; Previous: Hierarchical RL</a>
+        <a href="lecture_17_robotics.html">Next: RL for Robotics &rarr;</a>
+    </div>
+
+    <h1>Lecture 16: Autonomous Reinforcement Learning</h1>
+
+    <div class="toc">
+        <h3>Table of Contents</h3>
+        <ul>
+            <li><a href="#motivation">1. Motivation: Why Aren't Robots Autonomous?</a>
+                <ul>
+                    <li><a href="#reset-problem">1.1 The Reset Problem</a></li>
+                    <li><a href="#real-world-challenges">1.2 Real-World Challenges</a></li>
+                </ul>
+            </li>
+            <li><a href="#problem-definition">2. Defining Autonomous RL</a>
+                <ul>
+                    <li><a href="#formalization">2.1 Problem Formalization</a></li>
+                    <li><a href="#evaluation-metrics">2.2 Evaluation Metrics</a></li>
+                </ul>
+            </li>
+            <li><a href="#challenges">3. Why Standard RL Fails</a>
+                <ul>
+                    <li><a href="#drift">3.1 State Distribution Drift</a></li>
+                    <li><a href="#collapse">3.2 Distribution Collapse</a></li>
+                </ul>
+            </li>
+            <li><a href="#algorithms">4. Autonomous RL Algorithms</a>
+                <ul>
+                    <li><a href="#forward-backward">4.1 Forward-Backward RL</a></li>
+                    <li><a href="#medal">4.2 MEDAL: Learning to Reset to Expert Distribution</a></li>
+                    <li><a href="#task-cycles">4.3 Task Cycles for Autonomous Learning</a></li>
+                </ul>
+            </li>
+            <li><a href="#single-life">5. Single-Life Reinforcement Learning</a>
+                <ul>
+                    <li><a href="#slrl-motivation">5.1 Motivation: Adaptation at Test Time</a></li>
+                    <li><a href="#slrl-challenges">5.2 Challenges and Solutions</a></li>
+                </ul>
+            </li>
+            <li><a href="#homework">6. Homework Problems</a></li>
+            <li><a href="#takeaways">7. Key Takeaways</a></li>
+            <li><a href="#interview">8. Interview Questions</a></li>
+        </ul>
+    </div>
+
+    <h2 id="motivation">1. Motivation: Why Aren't Robots Autonomous?</h2>
+
+    <p>This lecture addresses a fundamental gap between RL theory and robotics practice: <strong>standard RL algorithms are not truly autonomous</strong> because they require environment resets.</p>
+
+    <h3 id="reset-problem">1.1 The Reset Problem</h3>
+
+    <div class="definition">
+        <strong>The Reset Problem:</strong> In standard RL, we assume the ability to reset the environment to an initial state distribution \(\rho_0\) after each episode. This is trivial in simulation (<code>env.reset()</code>) but impossible in the physical world.
+
+        <p>The real world has no reset button.</p>
+    </div>
+
+    <div class="diagram">
+        <pre>
+Episodic RL View:
+Episode 1: s₀ → s₁ → s₂ → ... → s_H [reset]
+Episode 2: s₀ → s₁ → s₂ → ... → s_H [reset]
+                          ⬇
+            Who performs these resets?
+                          ⬇
+                    A human operator!
+        </pre>
+        <div class="diagram-caption">Hidden human supervision in "autonomous" RL</div>
+    </div>
+
+    <div class="intuition">
+        <strong>What Actually Happens:</strong>
+        <p>When we train RL on robots, we typically:</p>
+        <ol>
+            <li>Roll out the policy for some timesteps</li>
+            <li>Robot ends up in some state (maybe good, maybe bad)</li>
+            <li><strong>Human physically resets</strong> - moves objects back, resets robot arm, etc.</li>
+            <li>Repeat for thousands of episodes</li>
+        </ol>
+        <p>The human is doing more work than the robot in many training setups!</p>
+    </div>
+
+    <h3 id="real-world-challenges">1.2 Real-World Challenges</h3>
+
+    <div class="example">
+        <strong>Real Robot Examples:</strong>
+        <table class="comparison-table">
+            <tr>
+                <th>Task</th>
+                <th>What Could Go Wrong</th>
+                <th>Reset Needed</th>
+            </tr>
+            <tr>
+                <td>Navigate to basketball court</td>
+                <td>Take wrong turn, end up elsewhere</td>
+                <td>Drive back to start, or navigate from wrong location</td>
+            </tr>
+            <tr>
+                <td>Grasp a mug</td>
+                <td>Knock mug over, mug rolls away</td>
+                <td>Human repositions mug</td>
+            </tr>
+            <tr>
+                <td>Shelf a book</td>
+                <td>Drop book, knock over other books</td>
+                <td>Human picks up book, reorganizes shelf</td>
+            </tr>
+            <tr>
+                <td>Fold towel</td>
+                <td>Towel falls off table</td>
+                <td>Human retrieves towel, flattens it</td>
+            </tr>
+        </table>
+        <p>RL often requires <strong>thousands of trials</strong>. Every trial needs a reset = thousands of human interventions!</p>
+    </div>
+
+    <h2 id="problem-definition">2. Defining Autonomous RL</h2>
+
+    <h3 id="formalization">2.1 Problem Formalization</h3>
+
+    <div class="definition">
+        <strong>Autonomous RL Definition:</strong>
+        <ol>
+            <li><strong>Initialize once</strong> at the beginning</li>
+            <li>Agent interacts <strong>autonomously</strong> with the world</li>
+            <li><strong>No environment resets</strong> (or resets at very low frequency)</li>
+        </ol>
+    </div>
+
+    <p>The key idea: instead of many short episodes with resets, the agent has one long continuous interaction with the environment.</p>
+
+    <h3 id="evaluation-metrics">2.2 Evaluation Metrics</h3>
+
+    <p>There are two fundamentally different objectives we might care about:</p>
+
+    <div class="definition">
+        <strong>Objective 1: Deployed Policy Evaluation</strong>
+        <p><em>How good is the policy that we learned?</em></p>
+
+        $$J_{\text{deployed}}(\pi) = \mathbb{E}_{s_1 \sim \rho_0, a_t \sim \pi}\left[\sum_t r(s_t, a_t)\right]$$
+
+        <ul>
+            <li>Start from initial state distribution \(\rho_0\)</li>
+            <li>Take actions according to learned policy \(\pi\)</li>
+            <li>Measure total reward over an episode</li>
+        </ul>
+
+        <p><strong>Use case:</strong> Robot chef - we don't care about training mistakes, only that the final deployed policy cooks well.</p>
+    </div>
+
+    <div class="definition">
+        <strong>Objective 2: Continuing Policy Evaluation (Average Reward)</strong>
+        <p><em>How much reward did we accumulate over the entire lifetime?</em></p>
+
+        $$J_{\text{continuing}} = \lim_{H \to \infty} \frac{1}{H} \mathbb{E}\left[\sum_{t=1}^{H} r_t\right]$$
+
+        <ul>
+            <li>Average reward accumulated during the learning process</li>
+            <li>Expectation is over the <em>learning process itself</em>, not a single policy</li>
+        </ul>
+
+        <p><strong>Use case:</strong> Mars Rover - we care about data collected during the mission, not about learning a policy to deploy later.</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Why Both Matter:</strong>
+        <ul>
+            <li><strong>Deployed evaluation:</strong> Traditional ML mindset - train, then deploy</li>
+            <li><strong>Continuing evaluation:</strong> Lifelong learning mindset - always deployed, always learning</li>
+        </ul>
+        <p>Most autonomous RL research focuses on deployed evaluation, but continuing evaluation may be more appropriate for truly autonomous systems.</p>
+    </div>
+
+    <h2 id="challenges">3. Why Standard RL Fails</h2>
+
+    <p>What happens if we just use standard RL (e.g., SAC) with longer episodes and fewer resets?</p>
+
+    <div class="warning">
+        <strong>Empirical Result:</strong> Performance degrades dramatically as episode length increases:
+        <ul>
+            <li>Episode length 1,000 steps: Learns successfully</li>
+            <li>Episode length 2,000 steps: Slightly worse</li>
+            <li>Episode length 10,000 steps: Much worse</li>
+            <li>Episode length 100,000 steps: Nearly fails to learn</li>
+        </ul>
+        <p>Even on a simple fish swimming task!</p>
+    </div>
+
+    <h3 id="drift">3.1 State Distribution Drift</h3>
+
+    <div class="definition">
+        <strong>Challenge 1: Exploration Causes Drift</strong>
+        <p>In episodic RL, you can always retry from \(\rho_0\). In non-episodic RL:</p>
+        <ul>
+            <li>Agent explores, makes mistakes</li>
+            <li>Ends up far from good states</li>
+            <li>Cannot "teleport" back to start</li>
+            <li>May drift into regions where recovery is very difficult</li>
+        </ul>
+    </div>
+
+    <div class="diagram">
+        <pre>
+Goal:  ρ₀ ────────────────→ ρ_goal
+
+What happens:
+                        ↗ drift
+ρ₀ → s₁ → s₂ → s₃ → s₄ →    (far from good states)
+                        ↘ drift
+
+In episodic: Reset brings us back to ρ₀
+In autonomous: Stuck wherever we drifted!
+        </pre>
+    </div>
+
+    <h3 id="collapse">3.2 Distribution Collapse</h3>
+
+    <div class="definition">
+        <strong>Challenge 2: State Distribution Collapse</strong>
+        <p>Even if the agent eventually reaches the goal:</p>
+        <ul>
+            <li>Agent reaches goal region, gets high reward</li>
+            <li>Stays near goal (why leave high-reward area?)</li>
+            <li>Replay buffer fills with states near goal</li>
+            <li>Agent never practices the "getting to goal" part!</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>Collapse Example:</strong>
+        <p>Consider learning to navigate from start to goal:</p>
+        <ol>
+            <li>After many steps, agent accidentally reaches goal</li>
+            <li>Gets reward, learns to stay near goal</li>
+            <li>Replay buffer: 95% goal states, 5% start-to-goal transitions</li>
+            <li>Deployed policy: Great at "staying at goal", terrible at "getting to goal"</li>
+        </ol>
+        <p>The optimal <em>deployed</em> policy visits \(\rho^*\) (states along the path), but the <em>learning</em> distribution collapsed to just the goal!</p>
+    </div>
+
+    <h2 id="algorithms">4. Autonomous RL Algorithms</h2>
+
+    <h3 id="forward-backward">4.1 Forward-Backward RL</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Forward-Backward RL (FBRL)</strong>
+
+        <p><strong>Key Idea:</strong> Learn a "backward" policy to reset back to the initial state distribution, eliminating the need for human resets.</p>
+
+        <p><strong>Setup:</strong></p>
+        <ul>
+            <li>\(\pi_f\): Forward policy (does the task)</li>
+            <li>\(\pi_b\): Backward policy (undoes the task / resets)</li>
+            <li>\(r_f(s, a)\): Reward for the forward task</li>
+            <li>\(r_b(s, a)\): Reward for reaching initial states \(\rho_0\)</li>
+        </ul>
+
+        <p><strong>Algorithm:</strong></p>
+        <ol>
+            <li>Initialize \(\pi_f\), \(\pi_b\)</li>
+            <li>Repeat:
+                <ol type="a">
+                    <li>Roll out \(\pi_f\) for \(H\) steps</li>
+                    <li>Update \(\pi_f\) using \(r_f(s, a)\)</li>
+                    <li>Roll out \(\pi_b\) for \(H\) steps</li>
+                    <li>Update \(\pi_b\) using \(r_b(s, a)\)</li>
+                    <li><strong>No reset</strong> (or very infrequent reset)</li>
+                </ol>
+            </li>
+        </ol>
+
+        <p><strong>Test Time:</strong> Discard \(\pi_b\), deploy \(\pi_f\)</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Why It Works:</strong>
+        <ul>
+            <li>Forward policy attempts the task, may end up anywhere</li>
+            <li>Backward policy brings agent back to \(\rho_0\)</li>
+            <li>Cycle repeats without human intervention</li>
+            <li>Addresses both drift and collapse!</li>
+        </ul>
+    </div>
+
+    <div class="warning">
+        <strong>Limitations:</strong>
+        <ul>
+            <li>Backward policy is ultimately discarded - "wasted" learning</li>
+            <li>Backward task may be harder than forward task (e.g., opening door vs. closing door)</li>
+            <li>Requires reward function \(r_b\) for reaching \(\rho_0\)</li>
+        </ul>
+    </div>
+
+    <h3 id="medal">4.2 MEDAL: Learning to Reset to Expert Distribution</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: MEDAL (Matching Expert Distributions for Autonomous Learning)</strong>
+
+        <p><strong>Key Insight:</strong> Instead of resetting all the way to \(\rho_0\), reset to states along the expert trajectory. This is more efficient!</p>
+
+        <p><strong>Setup:</strong></p>
+        <ul>
+            <li>Given: Small set of demonstrations (expert trajectories)</li>
+            <li>Learn: \(r_b(s, a)\) that rewards reaching states in expert distribution</li>
+        </ul>
+
+        <p><strong>Algorithm:</strong></p>
+        <ol>
+            <li>Given demonstrations \(\mathcal{D}_{\text{demo}}\)</li>
+            <li>Initialize \(\pi_f\), \(\pi_b\), discriminator \(D\)</li>
+            <li>Repeat:
+                <ol type="a">
+                    <li>Roll out \(\pi_f\) for \(H\) steps</li>
+                    <li>Update \(\pi_f\) using \(r_f(s, a)\)</li>
+                    <li>Roll out \(\pi_b\) for \(H\) steps</li>
+                    <li>Update \(\pi_b\) using learned reward \(r_b(s, a)\)</li>
+                    <li>Update discriminator \(D\) to distinguish policy states from demo states</li>
+                </ol>
+            </li>
+        </ol>
+
+        <p><strong>Learned Reward:</strong> \(r_b(s, a) = -\log D(s)\) rewards states that look like expert states.</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Why This Is Better:</strong>
+        <ul>
+            <li>Backward policy can reset to <em>any</em> state along the expert path, not just the start</li>
+            <li>Forward policy practices from diverse starting points (both easy and hard)</li>
+            <li>This is known to improve sample efficiency even in episodic settings!</li>
+            <li>Uses discriminator-based reward learning (similar to GAIL)</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>Why Not Stay at Goal?</strong>
+        <p>If the backward policy only resets to the goal state (which is in the demos), won't it get stuck?</p>
+        <p>No! The discriminator learns to distinguish the <em>distribution</em> of states. If the backward policy only visits goal states, the discriminator learns "policy = always at goal" vs. "demos = states along entire trajectory." The discriminator forces diversity in the reset distribution.</p>
+    </div>
+
+    <h3 id="task-cycles">4.3 Task Cycles for Autonomous Learning</h3>
+
+    <div class="definition">
+        <strong>Key Idea:</strong> Instead of forward-backward for one task, practice a <strong>cycle of multiple tasks</strong> that naturally reset each other.
+    </div>
+
+    <div class="example">
+        <strong>Coffee Machine Example:</strong>
+        <ul>
+            <li><strong>Task 1:</strong> Put cup in coffee machine</li>
+            <li><strong>Task 2:</strong> Pick up cup (if Task 1 failed and cup dropped)</li>
+            <li><strong>Task 3:</strong> Turn on coffee machine (if Task 1 succeeded)</li>
+            <li><strong>Task 4:</strong> Clean up spill (if coffee spilled)</li>
+        </ul>
+        <p>The key insight: failing at one task creates the preconditions for another task!</p>
+    </div>
+
+    <div class="diagram">
+        <pre>
+Task Graph:
+        ┌─── fail ───→ Task 2 (pick up cup) ───┐
+        │                                       │
+Task 1 ─┤                                       ├→ Task 1
+        │                                       │
+        └─── succeed ─→ Task 3 (turn on) ──────┘
+        </pre>
+        <div class="diagram-caption">Task graph determines which task to practice based on current state</div>
+    </div>
+
+    <div class="algorithm">
+        <strong>Algorithm: Autonomous RL with Task Cycles</strong>
+
+        <ol>
+            <li>Initialize task-conditioned policy \(\pi(\cdot | s, z)\)</li>
+            <li>Repeat:
+                <ol type="a">
+                    <li>Observe current state \(s\)</li>
+                    <li>Propose task \(z_i\) based on state (what can be practiced from here?)</li>
+                    <li>Roll out \(\pi(\cdot | s, z_i)\) for \(H\) steps</li>
+                    <li>Update \(\pi\) using \(r(s, a, z_i)\)</li>
+                    <li>No reset</li>
+                </ol>
+            </li>
+        </ol>
+
+        <p><strong>Test Time:</strong> Deploy multi-task policy \(\pi(\cdot | s, z)\)</p>
+    </div>
+
+    <div class="example">
+        <strong>Real Robot Examples:</strong>
+        <ul>
+            <li><strong>Dexterous manipulation:</strong> Pick up → flip → rotate → put down → pick up again...</li>
+            <li><strong>Legged locomotion:</strong> Walk forward → walk backward → get up (if fell) → walk forward...</li>
+            <li><strong>Industrial assembly:</strong> Pick up wrench → position → screw → return wrench → pick up...</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Task Proposal Methods:</strong>
+        <ol>
+            <li><strong>Predefined graph:</strong> Manually specify task transitions (if failed Task 1, do Task 2)</li>
+            <li><strong>Vision-Language Model:</strong> Ask VLM "What can I practice from this state?" - more flexible!</li>
+        </ol>
+    </div>
+
+    <h2 id="single-life">5. Single-Life Reinforcement Learning</h2>
+
+    <h3 id="slrl-motivation">5.1 Motivation: Adaptation at Test Time</h3>
+
+    <p>Previous algorithms focused on <em>training</em> without resets. But what about <em>deployment</em>?</p>
+
+    <div class="definition">
+        <strong>Single-Life RL (SLRL):</strong>
+        <ul>
+            <li>Agent has prior training data (pre-trained policy)</li>
+            <li>Deployed in a <strong>novel, out-of-distribution</strong> scenario</li>
+            <li>Has <strong>one "life"</strong> to complete the task - no resets, no human help</li>
+            <li>Must adapt and learn during this single deployment episode</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>Human Analogy:</strong>
+        <p>Watch a human open a door: the key doesn't go in correctly → they adapt in a split second, remove the key, try again. Even "deployed" humans make mistakes and adapt within an episode!</p>
+        <p>We want robots that can do the same: recover from mistakes during deployment, not just during training.</p>
+    </div>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Setting</th>
+            <th>Training</th>
+            <th>Testing</th>
+        </tr>
+        <tr>
+            <td>Episodic RL</td>
+            <td>Multiple episodes with resets</td>
+            <td>Deploy learned policy</td>
+        </tr>
+        <tr>
+            <td>Reset-Free RL</td>
+            <td>One long episode, learn backward policy</td>
+            <td>Deploy forward policy</td>
+        </tr>
+        <tr>
+            <td><strong>Single-Life RL</strong></td>
+            <td>Prior training data</td>
+            <td><strong>Adapt with RL in single episode</strong></td>
+        </tr>
+    </table>
+
+    <h3 id="slrl-challenges">5.2 Challenges and Solutions</h3>
+
+    <div class="warning">
+        <strong>Naive Approach Fails:</strong>
+        <p>Can we just continue fine-tuning with RL at test time?</p>
+        <ul>
+            <li>Agent encounters new obstacle (never seen in training)</li>
+            <li>Falls down, gets stuck</li>
+            <li>Even running RL updates, agent cannot recover</li>
+            <li>Gets perpetually stuck in out-of-distribution states</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Key Ideas for Single-Life RL:</strong>
+
+        <ol>
+            <li><strong>Guide towards familiar states:</strong>
+                <ul>
+                    <li>When stuck, don't optimize for the goal</li>
+                    <li>Instead, optimize to reach <em>familiar states</em> from training data</li>
+                    <li>Getting back to "known territory" allows continued progress</li>
+                </ul>
+            </li>
+
+            <li><strong>Adaptation in skill space (not action space):</strong>
+                <ul>
+                    <li>Low-level action adaptation: Limited, slow, local changes</li>
+                    <li>High-level skill adaptation: Can try entirely different strategies</li>
+                    <li>Pre-trained skills enable dramatic strategy changes</li>
+                </ul>
+            </li>
+
+            <li><strong>Leverage LLM common sense:</strong>
+                <ul>
+                    <li>LLMs may know "if stuck on back, try to flip over"</li>
+                    <li>Reasoning about strategies can guide adaptation</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <div class="example">
+        <strong>YOLO (You Only Live Once) Example:</strong>
+        <p>Legged robot trained on flat ground, deployed with obstacles:</p>
+        <ul>
+            <li><strong>Vanilla RL fine-tuning:</strong> Robot falls, gets stuck on back forever despite RL updates</li>
+            <li><strong>YOLO (guide to familiar states):</strong> Robot falls, RL guides it to get back up (familiar state), then continues to goal</li>
+        </ul>
+        <p>The key difference: optimizing for "get to state that looks like training data" vs. "get to goal"</p>
+    </div>
+
+    <div class="example">
+        <strong>Skill-Space Adaptation:</strong>
+        <p>Robot navigating through obstacles:</p>
+        <ul>
+            <li><strong>Action-space adaptation:</strong> Slightly adjusts joint angles - can't solve "blocked path" problem</li>
+            <li><strong>Skill-space adaptation:</strong> Tries "go left" skill, "go backward" skill, "go right" skill - finds alternate route!</li>
+        </ul>
+        <p>Higher-level adaptation enables qualitatively different strategies, not just quantitative tweaks.</p>
+    </div>
+
+    <h2 id="homework">6. Homework Problems</h2>
+
+    <div class="homework-problem">
+        <h4>Problem 1: Understanding the Reset Problem</h4>
+        <p>Consider training a robot arm to stack blocks. The robot starts with blocks on a table and should stack them into a tower.</p>
+
+        <p>(a) In standard episodic RL, what human interventions are needed between episodes?</p>
+
+        <p>(b) Why does simply increasing episode length fail to solve the autonomous learning problem?</p>
+
+        <p>(c) Design a forward-backward setup for this task. What would the backward reward function be?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Human interventions needed:</strong></p>
+            <ul>
+                <li>Unstack the tower (if successfully built)</li>
+                <li>Return scattered blocks to starting positions (if dropped/knocked)</li>
+                <li>Reset robot arm to home position</li>
+                <li>Fix any blocks that fell off the table</li>
+            </ul>
+            <p>Each of these requires physical human action thousands of times during training.</p>
+
+            <p>(b) <strong>Why longer episodes fail:</strong></p>
+            <ul>
+                <li><strong>Drift:</strong> Robot may knock blocks off table, getting into irrecoverable states</li>
+                <li><strong>Collapse:</strong> If tower is built, robot has no reason to unstack it - replay buffer fills with "tower complete" states, never learns the stacking process itself</li>
+                <li>Without explicit mechanism to return to diverse initial states, learning degrades</li>
+            </ul>
+
+            <p>(c) <strong>Forward-Backward Setup:</strong></p>
+            <ul>
+                <li><strong>Forward policy \(\pi_f\):</strong> Stack blocks into tower</li>
+                <li><strong>Forward reward \(r_f\):</strong> Height of tower, blocks correctly placed</li>
+                <li><strong>Backward policy \(\pi_b\):</strong> Unstack tower, arrange blocks on table</li>
+                <li><strong>Backward reward \(r_b\):</strong> Distance of blocks to designated starting positions, tower height (negative - want it low), blocks on table (positive)</li>
+            </ul>
+            <p>Note: Backward task is arguably easier than forward task in this case, which is favorable.</p>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 2: MEDAL vs. Forward-Backward RL</h4>
+        <p>Consider learning to navigate a maze from start to goal.</p>
+
+        <p>(a) In vanilla Forward-Backward RL, the backward policy always returns to the start. Why might this be inefficient?</p>
+
+        <p>(b) How does MEDAL improve upon this? What states would the MEDAL backward policy target?</p>
+
+        <p>(c) Why does practicing from diverse starting states improve sample efficiency?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Inefficiency of always returning to start:</strong></p>
+            <ul>
+                <li>Forward policy spends time re-traversing easy early parts of maze</li>
+                <li>If maze has 10 segments, agent keeps re-learning segment 1, less practice on segment 10</li>
+                <li>Backward trajectory may be very long (from goal all the way to start)</li>
+                <li>Data distribution is biased toward early parts of the task</li>
+            </ul>
+
+            <p>(b) <strong>MEDAL improvement:</strong></p>
+            <ul>
+                <li>MEDAL resets to states <em>anywhere along the expert trajectory</em></li>
+                <li>Backward policy might reset to: (start, 1/3 through maze, 2/3 through maze, near goal)</li>
+                <li>Uses discriminator to match distribution of states in demonstrations</li>
+                <li>Forces backward policy to produce diverse reset states, not just one location</li>
+            </ul>
+
+            <p>(c) <strong>Why diverse starting states help:</strong></p>
+            <ul>
+                <li>Curriculum effect: Practice hard parts (near goal) more often</li>
+                <li>Better credit assignment: When starting closer to goal, clearer signal about what works</li>
+                <li>Theoretical result (Kakade & Langford 2002): Resetting to states along optimal trajectory provides better sample complexity bounds</li>
+                <li>Practical: Avoids wasting samples on already-mastered early sections</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 3: Task Cycles Design</h4>
+        <p>Design a task cycle for a mobile manipulation robot in a kitchen that should learn: (1) open fridge, (2) pick item from fridge, (3) close fridge, (4) place item on counter.</p>
+
+        <p>(a) Draw the task graph showing which tasks lead to which other tasks (on success/failure).</p>
+
+        <p>(b) What happens if Task 1 (open fridge) fails repeatedly? How does the cycle help?</p>
+
+        <p>(c) Compare this approach to forward-backward RL for the same set of tasks.</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Task Graph:</strong></p>
+            <pre>
+            ┌── fail ─────────────────────────────────────────────┐
+            │                                                      │
+Task 1: Open fridge ── success ──→ Task 2: Pick item ─┬─ success ─→ Task 3: Close fridge ─┬─ success ─→ Task 4: Place item
+    ↑                                                  │                                    │                    │
+    │                                                  │ fail                               │ fail               │ success/fail
+    │                                                  ↓                                    ↓                    ↓
+    │                                               Task 1                               Task 3               Task 1
+    │                                           (item dropped,                       (keep trying)        (cycle complete)
+    └──────────────────────────────────────────────── fridge may be open) ─────────────────────────────────────┘
+            </pre>
+
+            <p>(b) <strong>If Task 1 fails repeatedly:</strong></p>
+            <ul>
+                <li>Robot keeps practicing opening fridge (same task)</li>
+                <li>BUT: It's practicing from diverse states (different approach angles, arm positions)</li>
+                <li>If it ever succeeds at Task 1, moves to Task 2, gaining experience with pick</li>
+                <li>If Task 2 fails, might return to Task 1, but now from different state (fridge open, item dropped)</li>
+                <li>Task cycle ensures continuous practice without getting completely stuck</li>
+            </ul>
+
+            <p>(c) <strong>Comparison to Forward-Backward RL:</strong></p>
+            <table class="comparison-table">
+                <tr>
+                    <th>Aspect</th>
+                    <th>Forward-Backward</th>
+                    <th>Task Cycles</th>
+                </tr>
+                <tr>
+                    <td>Number of policies</td>
+                    <td>2 (forward + backward)</td>
+                    <td>1 multi-task policy</td>
+                </tr>
+                <tr>
+                    <td>Skills learned</td>
+                    <td>1 task + 1 "undo" task (discarded)</td>
+                    <td>Multiple useful tasks</td>
+                </tr>
+                <tr>
+                    <td>Difficulty balance</td>
+                    <td>May have hard backward task</td>
+                    <td>Tasks naturally connected</td>
+                </tr>
+                <tr>
+                    <td>Test-time utility</td>
+                    <td>Backward policy discarded</td>
+                    <td>All tasks useful!</td>
+                </tr>
+            </table>
+            <p>Task cycles are more efficient when we actually want to learn multiple related tasks.</p>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 4: Single-Life RL Analysis</h4>
+        <p>A quadruped robot is trained to walk on flat ground and deployed in a rocky terrain with obstacles.</p>
+
+        <p>(a) Why does vanilla test-time RL fine-tuning fail when the robot falls and gets stuck?</p>
+
+        <p>(b) Explain how "guiding towards familiar states" helps the robot recover.</p>
+
+        <p>(c) Why is skill-space adaptation more effective than action-space adaptation for this problem?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Why vanilla fine-tuning fails:</strong></p>
+            <ul>
+                <li>Robot falls on back - this state was never seen in training (flat ground)</li>
+                <li>Q-function/value function have no useful estimates for "on back" states</li>
+                <li>Policy gradients point in random directions for out-of-distribution states</li>
+                <li>Goal reward (forward progress) gives no signal from "on back" state</li>
+                <li>Robot flails randomly, never recovers, stuck forever</li>
+            </ul>
+
+            <p>(b) <strong>Guiding towards familiar states:</strong></p>
+            <ul>
+                <li>Instead of optimizing: "maximize distance to goal"</li>
+                <li>Optimize: "reach states similar to training data"</li>
+                <li>"On back" → "standing up" is a shorter path to familiar territory</li>
+                <li>Once standing (familiar state), normal policy works to reach goal</li>
+                <li>Key insight: Value function is accurate for familiar states, so guide there first</li>
+            </ul>
+
+            <p>(c) <strong>Skill-space vs. action-space adaptation:</strong></p>
+            <ul>
+                <li><strong>Action-space:</strong> Adjusts joint angles slightly
+                    <ul>
+                        <li>From "on back," changing joint angles by small amounts doesn't help</li>
+                        <li>Getting up requires coordinated motion pattern, not parameter tweaks</li>
+                        <li>Search space is wrong granularity</li>
+                    </ul>
+                </li>
+                <li><strong>Skill-space:</strong> Try different pre-trained skills
+                    <ul>
+                        <li>"Walk forward" skill doesn't work → try "get up" skill</li>
+                        <li>Can try qualitatively different strategies</li>
+                        <li>If "get up" skill was learned, it transfers to new terrain</li>
+                        <li>Exploration in skill space = exploring strategies</li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <h2 id="takeaways">7. Key Takeaways</h2>
+
+    <div class="key-takeaway">
+        <h4>The Reset Problem</h4>
+        <ul>
+            <li><strong>Standard RL requires resets</strong> that don't exist in the real world</li>
+            <li>Human operators perform "hidden supervision" during training</li>
+            <li>This prevents truly autonomous robot learning</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Why Standard RL Fails Without Resets</h4>
+        <ul>
+            <li><strong>Challenge 1:</strong> Exploration causes state distribution drift</li>
+            <li><strong>Challenge 2:</strong> Distribution collapse (replay buffer fills with goal states)</li>
+            <li>Simply increasing episode length doesn't solve the problem</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Autonomous RL Solutions</h4>
+        <ul>
+            <li><strong>Forward-Backward RL:</strong> Learn backward policy to reset, simple but wasteful</li>
+            <li><strong>MEDAL:</strong> Reset to expert distribution, more efficient, uses discriminator</li>
+            <li><strong>Task Cycles:</strong> Practice multiple tasks that reset each other, nothing wasted</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Single-Life RL</h4>
+        <ul>
+            <li>Adaptation must happen <em>during deployment</em>, not just training</li>
+            <li><strong>Key ideas:</strong> Guide to familiar states, adapt in skill space, leverage LLM reasoning</li>
+            <li>Pre-training provides foundation for test-time adaptation</li>
+        </ul>
+    </div>
+
+    <h2 id="interview">8. Interview Questions</h2>
+
+    <div class="interview-question">
+        <h4>Q1: What is the reset problem in robot RL, and why does it matter?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p>The reset problem is the gap between RL theory and robotics practice. Standard RL assumes we can reset the environment to an initial state distribution after each episode (<code>env.reset()</code>). In simulation this is trivial, but in the physical world:</p>
+        <ul>
+            <li>There's no reset button - objects don't magically return to starting positions</li>
+            <li>A human must physically reset the environment (move objects, reposition robot)</li>
+            <li>RL requires thousands of episodes, meaning thousands of human interventions</li>
+        </ul>
+        <p><strong>Why it matters:</strong></p>
+        <ul>
+            <li>Human supervision is expensive, slow, and limits scale</li>
+            <li>True autonomy requires robots that can learn without human help</li>
+            <li>Data collection at scale (for generalization) requires autonomous training</li>
+        </ul>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q2: Why does simply increasing episode length not solve autonomous RL?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p>Two fundamental challenges emerge:</p>
+        <ol>
+            <li><strong>State distribution drift:</strong>
+                <ul>
+                    <li>Without resets, exploration can cause agent to drift far from useful states</li>
+                    <li>May enter irrecoverable states (robot falls, object breaks)</li>
+                    <li>Cannot "teleport" back to where learning is productive</li>
+                </ul>
+            </li>
+            <li><strong>Distribution collapse:</strong>
+                <ul>
+                    <li>If agent reaches goal, it stays there (high reward)</li>
+                    <li>Replay buffer fills with goal states, not start-to-goal transitions</li>
+                    <li>Deployed policy fails: never learned how to <em>get</em> to goal, only how to <em>stay</em> at goal</li>
+                </ul>
+            </li>
+        </ol>
+        <p>Empirically, performance degrades dramatically as episode length increases, even on simple tasks. The problem is structural, not just a matter of hyperparameters.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q3: Explain Forward-Backward RL and its limitations.</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>How it works:</strong></p>
+        <ul>
+            <li>Learn two policies: forward (does task) and backward (resets to initial state)</li>
+            <li>Alternate: roll out forward policy, then backward policy, repeat</li>
+            <li>No human resets needed - backward policy is the "learned reset"</li>
+        </ul>
+        <p><strong>Addresses both challenges:</strong></p>
+        <ul>
+            <li>Drift: Backward policy brings agent back to good states</li>
+            <li>Collapse: Agent repeatedly visits start-to-goal trajectory, not just goal</li>
+        </ul>
+        <p><strong>Limitations:</strong></p>
+        <ul>
+            <li>Backward policy is discarded at test time - wasted learning effort</li>
+            <li>Backward task may be harder than forward task (e.g., rebuilding a tower is harder than knocking it down)</li>
+            <li>Requires reward function for "reaching initial states" - may be hard to specify</li>
+            <li>If forward and backward tasks have very different difficulty, learning may be imbalanced</li>
+        </ul>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q4: How does MEDAL improve upon Forward-Backward RL?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>Key improvement:</strong> Instead of resetting to \(\rho_0\) (initial state), reset to states along the expert trajectory.</p>
+
+        <p><strong>Mechanism:</strong></p>
+        <ul>
+            <li>Given small set of demonstrations</li>
+            <li>Train discriminator to distinguish policy states from demo states</li>
+            <li>Backward reward: fool discriminator (reach states that look like demos)</li>
+            <li>Backward policy learns to reset to diverse points along expert path</li>
+        </ul>
+
+        <p><strong>Why this helps:</strong></p>
+        <ol>
+            <li>Forward policy practices from diverse starting points (curriculum effect)</li>
+            <li>More practice on hard parts (near goal), less on easy parts (already mastered)</li>
+            <li>Theoretically better sample complexity (Kakade & Langford 2002)</li>
+            <li>Discriminator prevents collapse to single state (enforces distribution matching)</li>
+        </ol>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q5: What is Single-Life RL and when is it needed?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>Definition:</strong> Given prior training, the agent has one "life" (single episode) to complete a task in a novel, out-of-distribution environment. No resets, no human help.</p>
+
+        <p><strong>Why needed:</strong></p>
+        <ul>
+            <li>Training cannot cover all deployment scenarios</li>
+            <li>Real world is complex - something will go wrong</li>
+            <li>Even humans adapt within episodes (dropped key, retry; wrong turn, reroute)</li>
+            <li>Robots must recover from mistakes during deployment, not just during training</li>
+        </ul>
+
+        <p><strong>Key challenge:</strong> Vanilla RL fine-tuning at test time fails because:</p>
+        <ul>
+            <li>Out-of-distribution states have unreliable value estimates</li>
+            <li>Goal-directed reward gives no signal from stuck states</li>
+            <li>Agent cannot bootstrap out of completely unfamiliar situations</li>
+        </ul>
+
+        <p><strong>Solutions:</strong></p>
+        <ol>
+            <li>Guide towards familiar states (not goal) when stuck</li>
+            <li>Adapt in skill space (try different strategies) not action space</li>
+            <li>Leverage LLM common sense for strategy reasoning</li>
+        </ol>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q6: Compare deployed policy evaluation vs. continuing policy evaluation.</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <table class="comparison-table">
+            <tr>
+                <th>Aspect</th>
+                <th>Deployed Policy Evaluation</th>
+                <th>Continuing Policy Evaluation</th>
+            </tr>
+            <tr>
+                <td><strong>Question</strong></td>
+                <td>How good is the learned policy?</td>
+                <td>How much reward over lifetime?</td>
+            </tr>
+            <tr>
+                <td><strong>Metric</strong></td>
+                <td>\(\mathbb{E}_{s_1 \sim \rho_0, a \sim \pi}[\sum_t r_t]\)</td>
+                <td>\(\lim_{H \to \infty} \frac{1}{H}\mathbb{E}[\sum_{t=1}^H r_t]\)</td>
+            </tr>
+            <tr>
+                <td><strong>Use case</strong></td>
+                <td>Robot chef (deploy after training)</td>
+                <td>Mars Rover (mission is the learning)</td>
+            </tr>
+            <tr>
+                <td><strong>Expectation over</strong></td>
+                <td>Single learned policy</td>
+                <td>Learning process itself</td>
+            </tr>
+        </table>
+
+        <p><strong>Key insight:</strong> For truly autonomous systems, continuing evaluation may be more appropriate - the system is always deployed, always learning. The distinction matters for algorithm design: deployed evaluation allows "wasted" exploration during training; continuing evaluation penalizes any suboptimal actions.</p>
+    </div>
+
+    <div class="nav-links">
+        <a href="lecture_15_hierarchical_rl.html">&larr; Previous: Hierarchical RL</a>
+        <a href="lecture_17_robotics.html">Next: RL for Robotics &rarr;</a>
+    </div>
+
+    <footer style="text-align: center; margin-top: 40px; padding: 20px; border-top: 1px solid #ddd;">
+        <p>CS224R Deep Reinforcement Learning - Stanford University</p>
+        <p>Tutorial created for educational purposes</p>
+    </footer>
+</body>
+</html>

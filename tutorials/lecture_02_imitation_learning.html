@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 2: Imitation Learning - CS224R Deep Reinforcement Learning</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1 {
+            color: #8B0000;
+            border-bottom: 3px solid #8B0000;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            color: #2c3e50;
+            margin-top: 40px;
+            border-left: 4px solid #8B0000;
+            padding-left: 15px;
+        }
+        h3 {
+            color: #34495e;
+            margin-top: 30px;
+        }
+        h4 {
+            color: #555;
+            margin-top: 25px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 4px solid #f1c40f;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 4px solid #1abc9c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .algorithm-box {
+            background-color: #f4f6f9;
+            border: 2px solid #8B0000;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .algorithm-box h4 {
+            color: #8B0000;
+            margin-top: 0;
+        }
+        .example {
+            background-color: #fff;
+            border: 1px solid #ddd;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background-color: white;
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background-color: #8B0000;
+            color: white;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        code {
+            background-color: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .code-block {
+            background-color: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            margin: 15px 0;
+        }
+        .pros-cons {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .pros, .cons {
+            flex: 1;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        .pros {
+            background-color: #e8f8f5;
+            border: 1px solid #1abc9c;
+        }
+        .cons {
+            background-color: #fdedec;
+            border: 1px solid #e74c3c;
+        }
+        ul, ol {
+            margin: 10px 0;
+            padding-left: 25px;
+        }
+        li {
+            margin: 8px 0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .nav-links a {
+            color: #8B0000;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>Lecture 2: Imitation Learning</h1>
+
+    <div class="nav-links">
+        <a href="lecture_01_introduction.html">&larr; Previous: Introduction to RL</a>
+        <a href="lecture_03_policy_gradients.html">Next: Policy Gradients &rarr;</a>
+    </div>
+
+    <h2>1. Introduction to Imitation Learning</h2>
+
+    <p>Imitation learning provides a way to train policies without explicitly defining a reward function. Instead of learning what is good through trial and error, we learn by observing and mimicking expert demonstrations.</p>
+
+    <div class="definition">
+        <strong>Imitation Learning:</strong> A paradigm where we learn a policy \(\pi_\theta\) that mimics the behavior of an expert, given a dataset of expert demonstrations \(\mathcal{D} = \{(s_1, a_1, \ldots, s_T, a_T)\}\).
+    </div>
+
+    <h3>1.1 Problem Setup</h3>
+
+    <p>Given:</p>
+    <ul>
+        <li><strong>Demonstrations:</strong> \(\mathcal{D} = \{\tau_1, \tau_2, \ldots, \tau_N\}\) where each trajectory \(\tau_i = (s_1^i, a_1^i, s_2^i, a_2^i, \ldots, s_T^i, a_T^i)\)</li>
+        <li>These demonstrations are sampled from some unknown expert policy \(\pi_{\text{expert}}\)</li>
+    </ul>
+
+    <p>Goal:</p>
+    <ul>
+        <li>Learn a policy \(\pi_\theta(a|s)\) that performs at the level of the expert policy</li>
+        <li>The learned policy should generalize to unseen states</li>
+    </ul>
+
+    <div class="example">
+        <strong>Example: Autonomous Driving</strong>
+        <p>Data: Sensor readings (camera images, LIDAR, etc.) paired with steering commands and acceleration from human drivers.</p>
+        <p>Goal: Learn a policy that maps sensor readings to driving actions that mimic human driving behavior.</p>
+    </div>
+
+    <h3>1.2 Behavioral Cloning (Version 0)</h3>
+
+    <p>The simplest approach to imitation learning is <strong>behavioral cloning</strong>, which treats the problem as supervised learning:</p>
+
+    <div class="algorithm-box">
+        <h4>Algorithm: Behavioral Cloning (Deterministic)</h4>
+        <ol>
+            <li>Given demonstrations \(\mathcal{D} = \{(s, a)\}\) from expert</li>
+            <li>Train a deterministic policy using supervised regression:
+            \[
+            \min_\theta \frac{1}{|\mathcal{D}|} \sum_{(s,a) \in \mathcal{D}} \|a - \hat{a}\|^2 \quad \text{where } \hat{a} = \pi_\theta(s)
+            \]
+            </li>
+            <li>Deploy learned policy \(\pi_\theta\)</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong> This is standard supervised learning where we predict actions given states. The L2 loss minimizes the mean squared error between predicted and actual actions, which corresponds to learning the <em>mean</em> of the expert action distribution.
+    </div>
+
+    <h2>2. The Multimodality Problem</h2>
+
+    <h3>2.1 Why L2 Regression Fails</h3>
+
+    <p>Consider autonomous driving with multimodal data:</p>
+    <ul>
+        <li>Some drivers choose to go straight (steering = 0)</li>
+        <li>Others choose to merge left (steering = -2)</li>
+    </ul>
+
+    <p>The action distribution is bimodal:</p>
+    \[
+    p(a|s) = 0.6 \cdot \mathcal{N}(0, \sigma_1^2) + 0.4 \cdot \mathcal{N}(-2, \sigma_2^2)
+    \]
+
+    <div class="warning">
+        <strong>Problem:</strong> L2 regression predicts the <strong>mean</strong> of this distribution:
+        \[
+        \hat{a} = 0.6 \times 0 + 0.4 \times (-2) = -0.8
+        \]
+        This action (steering = -0.8) has <strong>very low probability</strong> under the actual distribution! The car might straddle lane lines instead of choosing a valid behavior.
+    </div>
+
+    <h3>2.2 Mathematical Analysis of L2 Loss</h3>
+
+    <p>The L2 loss has a closed-form optimal solution:</p>
+
+    \[
+    \min_{\hat{a}} \mathbb{E}_{a \sim p(a|s)}[\|a - \hat{a}\|^2]
+    \]
+
+    <p>Taking the derivative and setting to zero:</p>
+    \[
+    \frac{\partial}{\partial \hat{a}} \mathbb{E}[\|a - \hat{a}\|^2] = -2\mathbb{E}[a - \hat{a}] = 0
+    \]
+    \[
+    \hat{a}^* = \mathbb{E}[a|s]
+    \]
+
+    <div class="key-takeaway">
+        <strong>Key Insight:</strong> L2 regression always learns the conditional mean \(\mathbb{E}[a|s]\), regardless of the complexity of the action distribution. For multimodal distributions, this mean can be a low-probability or even invalid action.
+    </div>
+
+    <h2>3. Learning Expressive Distributions</h2>
+
+    <p>Instead of predicting a single action, we can have the neural network output <strong>parameters of a distribution</strong> over actions:</p>
+
+    <p style="text-align: center;">
+        \(\text{State } s \rightarrow \boxed{\text{Neural Network}} \rightarrow \text{Parameters of } p(a|s)\)
+    </p>
+
+    <h3>3.1 Discrete Actions: Categorical Distribution</h3>
+
+    <p>For discrete actions (e.g., video game controls), the network outputs probabilities for each action:</p>
+
+    \[
+    \pi_\theta(a|s) = \text{Categorical}(p_1, p_2, \ldots, p_K) \quad \text{where } \sum_{i=1}^K p_i = 1
+    \]
+
+    <div class="intuition">
+        <strong>Intuition:</strong> This is essentially a classification problem. The categorical distribution is <em>maximally expressive</em> for discrete actions &mdash; it can represent any probability distribution over K discrete choices.
+    </div>
+
+    <h3>3.2 Continuous Actions: Beyond Gaussians</h3>
+
+    <h4>Option 1: Single Gaussian</h4>
+    <p>Network outputs mean \(\mu\) and variance \(\sigma^2\):</p>
+    \[
+    \pi_\theta(a|s) = \mathcal{N}(\mu_\theta(s), \sigma_\theta^2(s))
+    \]
+
+    <p><strong>Limitation:</strong> Unimodal &mdash; cannot represent multimodal distributions.</p>
+
+    <h4>Option 2: Gaussian Mixture Model (GMM)</h4>
+    <p>Network outputs parameters for K Gaussian components:</p>
+    \[
+    \pi_\theta(a|s) = \sum_{k=1}^K w_k \cdot \mathcal{N}(\mu_k, \sigma_k^2)
+    \]
+    where:
+    <ul>
+        <li>\(w_k\): mixture weight for component k (\(\sum_k w_k = 1\))</li>
+        <li>\(\mu_k\): mean of component k</li>
+        <li>\(\sigma_k^2\): variance of component k</li>
+    </ul>
+
+    <div class="definition">
+        <strong>Gaussian Mixture Model Training:</strong> The log-likelihood for a GMM is:
+        \[
+        \log \pi_\theta(a|s) = \log \sum_{k=1}^K w_k \cdot \frac{1}{\sqrt{2\pi\sigma_k^2}} \exp\left(-\frac{(a - \mu_k)^2}{2\sigma_k^2}\right)
+        \]
+        We maximize this with gradient descent. Note: K is a hyperparameter to tune.
+    </div>
+
+    <h4>Option 3: Discretized + Autoregressive</h4>
+
+    <p>Inspired by language models, we can:</p>
+    <ol>
+        <li><strong>Discretize</strong> continuous actions into bins</li>
+        <li><strong>Predict autoregressively</strong> dimension by dimension</li>
+    </ol>
+
+    <p>For a D-dimensional action \(a = (a_1, a_2, \ldots, a_D)\):</p>
+    \[
+    p(a|s) = p(a_1|s) \cdot p(a_2|s, a_1) \cdot p(a_3|s, a_1, a_2) \cdots p(a_D|s, a_{1:D-1})
+    \]
+
+    <div class="algorithm-box">
+        <h4>Autoregressive Action Prediction</h4>
+        <p><strong>Training:</strong></p>
+        <ol>
+            <li>Sample \((s, a)\) from \(\mathcal{D}\)</li>
+            <li>Discretize action \(a\) into bins: \(a_{\text{bin}} = \text{discretize}(a)\)</li>
+            <li>For each dimension d: predict \(p(a_d|s, a_{1:d-1})\) using cross-entropy loss</li>
+            <li>Use ground-truth actions \(a_{1:d-1}\) during training (teacher forcing)</li>
+        </ol>
+        <p><strong>Inference:</strong></p>
+        <ol>
+            <li>Predict \(p(a_1|s)\), sample \(\hat{a}_1\)</li>
+            <li>Predict \(p(a_2|s, \hat{a}_1)\), sample \(\hat{a}_2\)</li>
+            <li>Continue until all dimensions are sampled</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition on Discretization:</strong>
+        <ul>
+            <li>Fine discretization = more expressive but slower and needs more data</li>
+            <li>Coarse discretization = faster but less precise</li>
+            <li>Trade-off: typical choices are 128-256 bins per dimension</li>
+        </ul>
+    </div>
+
+    <h4>Option 4: Diffusion Models</h4>
+
+    <p>Diffusion models generate actions through iterative denoising:</p>
+    \[
+    a^{(N)} \sim \mathcal{N}(0, I) \rightarrow a^{(N-1)} \rightarrow \cdots \rightarrow a^{(1)} \rightarrow a^{(0)} = a
+    \]
+
+    <p>The neural network learns to predict the noise \(\epsilon_n\) at each step:</p>
+    \[
+    a^{(n-1)} = f(a^{(n)}, s, \epsilon_\theta(a^{(n)}, s, n))
+    \]
+
+    <div class="key-takeaway">
+        <strong>Why Diffusion for Actions?</strong>
+        <ul>
+            <li>Extremely expressive &mdash; can model arbitrary complex distributions</li>
+            <li>Native support for continuous actions</li>
+            <li>Successful track record in image generation translates well to action spaces</li>
+            <li>Used by leading robotics models (Physical Intelligence \(\pi_0\), NVIDIA Gr00t)</li>
+        </ul>
+    </div>
+
+    <h3>3.3 Comparison of Policy Representations</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Method</th>
+            <th>Expressivity</th>
+            <th>Computational Cost</th>
+            <th>Best For</th>
+        </tr>
+        <tr>
+            <td>L2 (Mean only)</td>
+            <td>Low (unimodal)</td>
+            <td>Very Low</td>
+            <td>Single consistent expert</td>
+        </tr>
+        <tr>
+            <td>Gaussian</td>
+            <td>Low (unimodal)</td>
+            <td>Low</td>
+            <td>Low-variance tasks</td>
+        </tr>
+        <tr>
+            <td>GMM</td>
+            <td>Medium</td>
+            <td>Low-Medium</td>
+            <td>Known number of modes</td>
+        </tr>
+        <tr>
+            <td>Discretized + Autoregressive</td>
+            <td>High</td>
+            <td>Medium</td>
+            <td>High-dim actions, language-model style</td>
+        </tr>
+        <tr>
+            <td>Diffusion</td>
+            <td>Very High</td>
+            <td>High</td>
+            <td>Complex multimodal, robotics</td>
+        </tr>
+    </table>
+
+    <h3>3.4 Network vs Distribution Expressivity</h3>
+
+    <div class="warning">
+        <strong>Critical Distinction:</strong>
+        <p><strong>Neural network expressivity</strong> (how many functions \(s \rightarrow \theta\) can be represented) is <strong>different from</strong> <strong>distribution expressivity</strong> (how many distributions \(p(a|s)\) can be represented).</p>
+        <p>A larger neural network with L2 loss will still only predict the mean &mdash; it will just predict the mean more accurately. To represent complex distributions, you need a more expressive <em>output distribution</em>, not just a larger network.</p>
+    </div>
+
+    <h2>4. Maximum Likelihood Training</h2>
+
+    <p>For expressive policies, we use <strong>maximum likelihood estimation (MLE)</strong>:</p>
+
+    <div class="algorithm-box">
+        <h4>Algorithm: Behavioral Cloning with Expressive Policies</h4>
+        <ol>
+            <li>Given demonstrations \(\mathcal{D} = \{(s, a)\}\)</li>
+            <li>Train expressive generative model by minimizing negative log-likelihood:
+            \[
+            \min_\theta -\mathbb{E}_{(s,a) \sim \mathcal{D}}[\log \pi_\theta(a|s)]
+            \]
+            </li>
+            <li>Deploy learned policy \(\pi_\theta\)</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Understanding the Objective:</strong>
+        <ul>
+            <li>\(\pi_\theta(a|s)\): probability density/mass of action \(a\) given state \(s\) under our policy</li>
+            <li>\(\log \pi_\theta(a|s)\): log-probability (more numerically stable)</li>
+            <li>Maximizing this makes expert actions more likely under our policy</li>
+            <li>This is exactly the cross-entropy loss when \(p_{\text{expert}}\) is treated as the target</li>
+        </ul>
+    </div>
+
+    <h3>4.1 MLE for Different Distributions</h3>
+
+    <p><strong>Gaussian:</strong></p>
+    \[
+    \log \pi_\theta(a|s) = -\frac{(a - \mu_\theta(s))^2}{2\sigma_\theta^2(s)} - \frac{1}{2}\log(2\pi\sigma_\theta^2(s))
+    \]
+
+    <p><strong>GMM:</strong></p>
+    \[
+    \log \pi_\theta(a|s) = \log \sum_{k=1}^K w_k \cdot \mathcal{N}(a; \mu_k, \sigma_k^2)
+    \]
+
+    <p><strong>Autoregressive:</strong></p>
+    \[
+    \log \pi_\theta(a|s) = \sum_{d=1}^D \log p(a_d|s, a_{1:d-1})
+    \]
+    where each term is a cross-entropy loss for the discretized bin.
+
+    <h2>5. Compounding Errors</h2>
+
+    <p>Even with perfect distribution modeling, imitation learning faces a fundamental challenge: <strong>compounding errors</strong>.</p>
+
+    <h3>5.1 The Problem: Covariate Shift</h3>
+
+    <div class="definition">
+        <strong>Covariate Shift in Imitation Learning:</strong>
+        <p>The distribution of states encountered during deployment \(p_{\pi_\theta}(s)\) differs from the distribution seen during training \(p_{\text{expert}}(s)\):</p>
+        \[
+        p_{\text{expert}}(s) \neq p_{\pi_\theta}(s)
+        \]
+    </div>
+
+    <p><strong>The cascade of errors:</strong></p>
+    <ol>
+        <li>Policy makes a small mistake at time \(t\)</li>
+        <li>This leads to state \(s_{t+1}\) that is slightly different from training data</li>
+        <li>With less data in this region, the policy is more likely to err again</li>
+        <li>Errors compound, leading to states increasingly far from training distribution</li>
+        <li>Eventually, policy encounters states with no training data and fails catastrophically</li>
+    </ol>
+
+    <div class="warning">
+        <strong>Key Difference from Supervised Learning:</strong>
+        <p>In standard supervised learning, inputs are i.i.d. and independent of predictions. In imitation learning, the agent's predictions affect future inputs. This breaks the i.i.d. assumption and makes errors compound.</p>
+    </div>
+
+    <h3>5.2 Theoretical Analysis</h3>
+
+    <p>Let \(\epsilon\) be the probability of making an error at any single step. Over a trajectory of length T:</p>
+
+    <p><strong>In supervised learning:</strong> Expected errors = \(\epsilon \cdot T\) (linear)</p>
+
+    <p><strong>In imitation learning:</strong> Without covariate shift correction, errors can compound as \(O(\epsilon T^2)\) in the worst case.</p>
+
+    <div class="intuition">
+        <strong>Intuition:</strong> Each error increases the chance of future errors. If error probability doubles after each mistake, errors grow exponentially. In practice, quadratic growth is commonly observed.
+    </div>
+
+    <h2>6. DAgger: Dataset Aggregation</h2>
+
+    <p>DAgger addresses compounding errors by collecting expert corrections for states visited by the learned policy.</p>
+
+    <div class="algorithm-box">
+        <h4>Algorithm: DAgger (Dataset Aggregation)</h4>
+        <p><strong>Initialize:</strong> Dataset \(\mathcal{D}_0\) with initial expert demonstrations, policy \(\pi_\theta\)</p>
+        <p><strong>For iteration \(i = 1, 2, \ldots, N\):</strong></p>
+        <ol>
+            <li><strong>Roll out policy:</strong> Run \(\pi_\theta\) to collect states \(\{s'_1, s'_2, \ldots, s'_T\}\)</li>
+            <li><strong>Query expert:</strong> Get expert actions \(a^* \sim \pi_{\text{expert}}(\cdot | s'_t)\) for each visited state</li>
+            <li><strong>Aggregate data:</strong> \(\mathcal{D}_{i} \leftarrow \mathcal{D}_{i-1} \cup \{(s'_t, a^*_t)\}\)</li>
+            <li><strong>Update policy:</strong> \(\min_\theta \mathcal{L}(\pi_\theta, \mathcal{D}_i)\)</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Why DAgger Works:</strong>
+        <p>The key insight is that we're training on states from \(p_{\pi_\theta}(s)\) (the distribution we'll actually encounter) while using expert actions. This directly addresses the covariate shift problem by making training and test distributions match.</p>
+    </div>
+
+    <h3>6.1 DAgger Analysis</h3>
+
+    <p>After sufficient iterations, DAgger converges to a policy whose performance is bounded by:</p>
+    \[
+    J(\pi_\theta) \leq J(\pi_{\text{expert}}) + O\left(\frac{T}{N}\right)
+    \]
+    where \(N\) is the amount of data collected.
+
+    <div class="key-takeaway">
+        <strong>Key Properties of DAgger:</strong>
+        <ul>
+            <li>Provably addresses covariate shift</li>
+            <li>Linear error growth instead of quadratic</li>
+            <li>More data-efficient than pure behavioral cloning</li>
+            <li>Requires ability to query expert at arbitrary states (can be impractical)</li>
+        </ul>
+    </div>
+
+    <h3>6.2 Human-Gated DAgger (HG-DAgger)</h3>
+
+    <p>A more practical variant where the expert intervenes and takes control instead of labeling individual states:</p>
+
+    <div class="algorithm-box">
+        <h4>Algorithm: HG-DAgger (Human-Gated DAgger)</h4>
+        <p><strong>For each episode:</strong></p>
+        <ol>
+            <li><strong>Roll out policy:</strong> Let \(\pi_\theta\) control the agent</li>
+            <li><strong>Expert monitors:</strong> Human watches for mistakes</li>
+            <li><strong>Intervention:</strong> When human detects error at time \(t\), they take control</li>
+            <li><strong>Collect demonstration:</strong> Record expert's trajectory from intervention point</li>
+            <li><strong>Aggregate:</strong> Add partial demonstration to dataset</li>
+            <li><strong>Update:</strong> Retrain policy on aggregated dataset</li>
+        </ol>
+    </div>
+
+    <div class="pros-cons">
+        <div class="pros">
+            <h4>Advantages</h4>
+            <ul>
+                <li>More natural interface for human experts</li>
+                <li>Expert provides full demonstrations, not just single actions</li>
+                <li>Widely used in autonomous driving (safety drivers)</li>
+            </ul>
+        </div>
+        <div class="cons">
+            <h4>Challenges</h4>
+            <ul>
+                <li>Expert must react quickly to prevent failures</li>
+                <li>Hard to catch sudden, unpredictable mistakes</li>
+                <li>Requires real-time human monitoring</li>
+            </ul>
+        </div>
+    </div>
+
+    <h2>7. Offline vs Online Learning</h2>
+
+    <div class="definition">
+        <strong>Offline Learning:</strong> Using only a fixed, pre-collected dataset. No interaction with the environment during training.
+        <p>\(\mathcal{D} = \text{fixed}\), policy never executed</p>
+
+        <strong>Online Learning:</strong> Collecting new data from the current policy during training. Active interaction with the environment.
+        <p>\(\mathcal{D} \leftarrow \mathcal{D} \cup \text{new rollouts}\), policy executed iteratively</p>
+    </div>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Aspect</th>
+            <th>Offline (BC)</th>
+            <th>Online (DAgger)</th>
+        </tr>
+        <tr>
+            <td>Data Collection</td>
+            <td>One-time, before training</td>
+            <td>Continuous, during training</td>
+        </tr>
+        <tr>
+            <td>Safety</td>
+            <td>Safe (policy never runs)</td>
+            <td>Potentially unsafe (policy runs)</td>
+        </tr>
+        <tr>
+            <td>Data Efficiency</td>
+            <td>Low (may need large datasets)</td>
+            <td>Higher (targeted corrections)</td>
+        </tr>
+        <tr>
+            <td>Covariate Shift</td>
+            <td>Not addressed</td>
+            <td>Directly addressed</td>
+        </tr>
+        <tr>
+            <td>Expert Availability</td>
+            <td>Only during data collection</td>
+            <td>Throughout training</td>
+        </tr>
+    </table>
+
+    <h2>8. Demonstration Collection Methods</h2>
+
+    <h3>8.1 For Robotics</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Method</th>
+            <th>Description</th>
+            <th>Pros</th>
+            <th>Cons</th>
+        </tr>
+        <tr>
+            <td>Kinesthetic Teaching</td>
+            <td>Human physically guides robot</td>
+            <td>Natural interface</td>
+            <td>Human visible in scene</td>
+        </tr>
+        <tr>
+            <td>Teleoperation</td>
+            <td>Remote controllers (joysticks, VR)</td>
+            <td>Human not in scene</td>
+            <td>Latency, interface learning curve</td>
+        </tr>
+        <tr>
+            <td>Puppeteering</td>
+            <td>Control via identical robot</td>
+            <td>Natural, matched embodiment</td>
+            <td>Requires duplicate hardware</td>
+        </tr>
+    </table>
+
+    <h3>8.2 The Embodiment Gap</h3>
+
+    <div class="warning">
+        <strong>Challenge with Video Data:</strong>
+        <p>Using videos of humans/animals directly for robot imitation is difficult due to:</p>
+        <ul>
+            <li><strong>Appearance difference:</strong> Human hands look different from robot grippers</li>
+            <li><strong>Kinematic difference:</strong> Different degrees of freedom, joint limits</li>
+            <li><strong>Dynamics difference:</strong> Different mass, inertia, friction</li>
+        </ul>
+        <p>Human/animal videos can potentially guide exploration but cannot be directly imitated.</p>
+    </div>
+
+    <h2>9. State-of-the-Art Applications</h2>
+
+    <h3>9.1 Robotics Foundation Models</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Model</th>
+            <th>Company</th>
+            <th>Policy Type</th>
+        </tr>
+        <tr>
+            <td>\(\pi_0\)</td>
+            <td>Physical Intelligence</td>
+            <td>Diffusion</td>
+        </tr>
+        <tr>
+            <td>Gr00t N1</td>
+            <td>NVIDIA</td>
+            <td>Diffusion</td>
+        </tr>
+        <tr>
+            <td>Helix</td>
+            <td>Figure</td>
+            <td>Diffusion</td>
+        </tr>
+        <tr>
+            <td>OpenVLA</td>
+            <td>Open source</td>
+            <td>Discretized + Autoregressive</td>
+        </tr>
+    </table>
+
+    <h3>9.2 Autonomous Driving</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Model</th>
+            <th>Company</th>
+            <th>Policy Type</th>
+        </tr>
+        <tr>
+            <td>EMMA</td>
+            <td>Waymo</td>
+            <td>Discretized + Autoregressive</td>
+        </tr>
+        <tr>
+            <td>LINGO-2</td>
+            <td>Wayve</td>
+            <td>Discretized + Autoregressive</td>
+        </tr>
+    </table>
+
+    <h2>10. Summary</h2>
+
+    <div class="key-takeaway">
+        <h3>Key Takeaways for Imitation Learning</h3>
+        <ol>
+            <li><strong>Behavioral Cloning</strong> treats imitation as supervised learning, but L2 loss only predicts the mean</li>
+            <li><strong>Expressive distributions</strong> (GMM, autoregressive, diffusion) are essential for multimodal demonstration data</li>
+            <li><strong>Network expressivity ≠ Distribution expressivity</strong> — larger networks don't help if output distribution is limited</li>
+            <li><strong>Compounding errors</strong> arise from covariate shift — policy-induced states differ from training states</li>
+            <li><strong>DAgger</strong> addresses compounding errors by collecting expert labels on policy-visited states</li>
+            <li><strong>Offline BC is simple but may need huge datasets; Online DAgger is efficient but requires expert access</strong></li>
+            <li><strong>Imitation learning cannot exceed expert performance</strong> — for that, we need reinforcement learning</li>
+        </ol>
+    </div>
+
+    <h2>11. Homework Problems</h2>
+
+    <h3>Problem 1: MLE for Gaussian Policy</h3>
+    <p><strong>Question:</strong> Derive the maximum likelihood estimate for a Gaussian policy \(\pi_\theta(a|s) = \mathcal{N}(\mu_\theta(s), \sigma^2)\) with fixed variance. Show that it is equivalent to minimizing L2 loss.</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p>The log-likelihood for a single example is:</p>
+        \[
+        \log \pi_\theta(a|s) = -\frac{(a - \mu_\theta(s))^2}{2\sigma^2} - \frac{1}{2}\log(2\pi\sigma^2)
+        \]
+
+        <p>Maximizing log-likelihood over the dataset:</p>
+        \[
+        \max_\theta \sum_{(s,a) \in \mathcal{D}} \log \pi_\theta(a|s) = \max_\theta \sum_{(s,a)} \left[-\frac{(a - \mu_\theta(s))^2}{2\sigma^2} - \frac{1}{2}\log(2\pi\sigma^2)\right]
+        \]
+
+        <p>Since \(\sigma\) and the log term are constants, this is equivalent to:</p>
+        \[
+        \min_\theta \sum_{(s,a) \in \mathcal{D}} (a - \mu_\theta(s))^2
+        \]
+
+        <p>This is exactly the L2 loss. Therefore, MLE with Gaussian policy and fixed variance = L2 regression. ∎</p>
+    </div>
+
+    <h3>Problem 2: GMM Log-Likelihood</h3>
+    <p><strong>Question:</strong> For a GMM policy with K=2 components, write down the log-likelihood objective and explain why it cannot be decomposed into independent optimization problems for each component.</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p>The GMM density is:</p>
+        \[
+        \pi_\theta(a|s) = w_1 \mathcal{N}(a; \mu_1, \sigma_1^2) + w_2 \mathcal{N}(a; \mu_2, \sigma_2^2)
+        \]
+
+        <p>The log-likelihood is:</p>
+        \[
+        \log \pi_\theta(a|s) = \log\left(w_1 \mathcal{N}(a; \mu_1, \sigma_1^2) + w_2 \mathcal{N}(a; \mu_2, \sigma_2^2)\right)
+        \]
+
+        <p><strong>Why not decomposable:</strong> The log of a sum cannot be separated into sum of logs:</p>
+        \[
+        \log(A + B) \neq \log A + \log B
+        \]
+
+        <p>This means we cannot optimize \((\mu_1, \sigma_1)\) independently from \((\mu_2, \sigma_2)\). The gradient of each component depends on the values of all other components. This coupling makes GMM training more complex than simple regression. In practice, we use gradient descent on the full objective or the EM algorithm. ∎</p>
+    </div>
+
+    <h3>Problem 3: Compounding Error Analysis</h3>
+    <p><strong>Question:</strong> Consider a deterministic environment where the next state is \(s_{t+1} = f(s_t, a_t)\). Let the expert trajectory be \(s_1^*, s_2^*, \ldots, s_T^*\). If the learned policy makes an error \(\epsilon\) in action space at each step, derive the state deviation at time T.</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p>Assume the dynamics are Lipschitz with constant L (small errors in action lead to bounded errors in state).</p>
+
+        <p>At time 1: Action error \(\epsilon\) leads to state error \(\delta_1 \approx L\epsilon\)</p>
+
+        <p>At time 2: The state error \(\delta_1\) causes additional action error (policy evaluated at wrong state), plus original action error:
+        \[
+        \delta_2 \approx L(\epsilon + K\delta_1) = L\epsilon(1 + LK)
+        \]
+        where K is the policy's Lipschitz constant.</p>
+
+        <p>By induction, the error grows as:</p>
+        \[
+        \delta_T \approx L\epsilon \sum_{i=0}^{T-1}(LK)^i
+        \]
+
+        <p>If \(LK < 1\): Errors stay bounded (stable)</p>
+        <p>If \(LK = 1\): Linear growth \(\delta_T = O(T\epsilon)\)</p>
+        <p>If \(LK > 1\): Exponential growth \(\delta_T = O((LK)^T \epsilon)\)</p>
+
+        <p>In practice, quadratic growth \(O(T^2\epsilon)\) is often observed when accounting for the fact that error probability increases with state deviation. ∎</p>
+    </div>
+
+    <h3>Problem 4: DAgger Convergence</h3>
+    <p><strong>Question:</strong> After N iterations of DAgger, the dataset contains states from \(p_{\pi_0}(s), p_{\pi_1}(s), \ldots, p_{\pi_N}(s)\). Explain why training on this mixture addresses covariate shift better than training only on \(p_{\text{expert}}(s)\).</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p>Let \(\pi_N\) be the policy after N iterations.</p>
+
+        <p><strong>Key observation:</strong> If the sequence of policies \(\pi_0, \pi_1, \ldots, \pi_N\) converges to some policy \(\pi^*\), then the mixture of state distributions:</p>
+        \[
+        p_{\text{train}}(s) = \frac{1}{N}\sum_{i=0}^{N-1} p_{\pi_i}(s)
+        \]
+        converges to \(p_{\pi^*}(s)\) as the policies converge.
+
+        <p><strong>Why this addresses covariate shift:</strong></p>
+        <ol>
+            <li>At deployment, \(\pi_N\) sees states from \(p_{\pi_N}(s)\)</li>
+            <li>As \(N \to \infty\), \(p_{\pi_N}(s) \to p_{\pi^*}(s)\)</li>
+            <li>The training distribution \(p_{\text{train}}(s) \to p_{\pi^*}(s)\)</li>
+            <li>Therefore, training and test distributions match!</li>
+        </ol>
+
+        <p>In contrast, pure BC trains on \(p_{\text{expert}}(s)\) but deploys on \(p_{\pi}(s)\), which can be very different — especially for states where the policy makes errors. ∎</p>
+    </div>
+
+    <h2>12. Interview Questions</h2>
+
+    <h3>Q1: When would you use behavioral cloning vs. DAgger?</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p><strong>Use Behavioral Cloning when:</strong></p>
+        <ul>
+            <li>Expert is not available during training (e.g., historical data only)</li>
+            <li>Safety concerns prevent running learned policy online</li>
+            <li>Large, diverse dataset is available</li>
+            <li>Task has short horizons (compounding errors less severe)</li>
+        </ul>
+
+        <p><strong>Use DAgger when:</strong></p>
+        <ul>
+            <li>Expert can provide real-time corrections</li>
+            <li>Dataset is small relative to task complexity</li>
+            <li>Task has long horizons where errors compound</li>
+            <li>Safe testing environment exists (simulation, controlled setting)</li>
+        </ul>
+    </div>
+
+    <h3>Q2: Explain why a transformer-based policy might work well for imitation learning.</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p>Transformers excel at imitation learning for several reasons:</p>
+        <ol>
+            <li><strong>Sequence modeling:</strong> Actions often depend on history of observations, not just current state. Transformers naturally model sequential dependencies.</li>
+            <li><strong>Autoregressive generation:</strong> Transformers can output actions dimension-by-dimension, enabling expressive multimodal distributions.</li>
+            <li><strong>Scaling:</strong> Performance improves with more data and parameters — matches the data-hungry nature of BC.</li>
+            <li><strong>Pretrained features:</strong> Vision transformers can leverage features learned on large image datasets.</li>
+            <li><strong>Flexibility:</strong> Can condition on various inputs (images, language instructions, proprioception) in a unified architecture.</li>
+        </ol>
+    </div>
+
+    <h3>Q3: How would you diagnose if a behavioral cloning policy is suffering from multimodality issues?</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p><strong>Diagnostic approaches:</strong></p>
+        <ol>
+            <li><strong>Analyze loss landscape:</strong> If training loss is low but validation loss is high, may be averaging over modes</li>
+            <li><strong>Visualize action distributions:</strong> Plot histogram of actions for specific states in data. If bimodal/multimodal, need expressive policy</li>
+            <li><strong>Compare policy outputs to data:</strong> If policy outputs lie between data modes (e.g., mean of bimodal), multimodality is the issue</li>
+            <li><strong>Test on multi-demonstrator data:</strong> Collect data from multiple experts. If performance degrades, likely multimodality</li>
+            <li><strong>Qualitative behavior:</strong> Watch for "indecisive" behavior — e.g., car weaving between lanes instead of committing</li>
+        </ol>
+
+        <p><strong>Solutions:</strong> Switch from L2/Gaussian to GMM, discretized-autoregressive, or diffusion policy.</p>
+    </div>
+
+    <h3>Q4: Design a practical imitation learning system for a robot that learns to fold laundry.</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p><strong>System Design:</strong></p>
+
+        <p><strong>1. Data Collection:</strong></p>
+        <ul>
+            <li>Use teleoperation (VR controllers) for demonstrations</li>
+            <li>Record RGB images, depth images, robot proprioception</li>
+            <li>Collect from multiple demonstrators to ensure coverage</li>
+            <li>Include recovery demonstrations (correcting folding mistakes)</li>
+        </ul>
+
+        <p><strong>2. Policy Architecture:</strong></p>
+        <ul>
+            <li>Vision encoder (pretrained ViT) for image features</li>
+            <li>Transformer for temporal reasoning</li>
+            <li>Diffusion head for expressive action distribution (folding has many valid strategies)</li>
+        </ul>
+
+        <p><strong>3. Training:</strong></p>
+        <ul>
+            <li>Start with offline BC on collected data</li>
+            <li>Use HG-DAgger to collect corrections when policy fails</li>
+            <li>Data augmentation (color jitter, crop) for robustness</li>
+        </ul>
+
+        <p><strong>4. Deployment:</strong></p>
+        <ul>
+            <li>Action chunking: predict sequence of actions, execute first few</li>
+            <li>Safety bounds on actions to prevent damage</li>
+            <li>Human-in-the-loop for initial deployments</li>
+        </ul>
+    </div>
+
+    <h3>Q5: What are the limitations of imitation learning that motivate using reinforcement learning?</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p><strong>Key limitations:</strong></p>
+        <ol>
+            <li><strong>Cannot exceed expert performance:</strong> IL can only match demonstrations, not improve upon them. No mechanism for self-improvement.</li>
+            <li><strong>Requires expert demonstrations:</strong> For some tasks, expert demonstrations are unavailable or very expensive (e.g., nuclear reactor control).</li>
+            <li><strong>Compounding errors:</strong> Even with DAgger, imperfect policies drift from training distribution.</li>
+            <li><strong>No explicit optimization objective:</strong> IL mimics behavior without understanding underlying goals. May copy irrelevant expert quirks.</li>
+            <li><strong>Exploration limitation:</strong> Only learns from demonstrated behaviors, cannot discover novel solutions.</li>
+        </ol>
+
+        <p><strong>RL addresses these by:</strong></p>
+        <ul>
+            <li>Optimizing explicit reward function (can exceed human performance)</li>
+            <li>Learning from trial and error (no expert needed)</li>
+            <li>Exploring beyond demonstrated behaviors</li>
+            <li>Self-improvement through practice</li>
+        </ul>
+
+        <p><strong>Best of both worlds:</strong> Many successful systems combine IL for initialization with RL for improvement.</p>
+    </div>
+
+    <h3>Q6: Explain the connection between autoregressive models for language and for robot actions.</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p><strong>Similarities:</strong></p>
+        <table class="comparison-table">
+            <tr>
+                <th>Aspect</th>
+                <th>Language</th>
+                <th>Robot Actions</th>
+            </tr>
+            <tr>
+                <td>Sequence</td>
+                <td>Words/tokens</td>
+                <td>Action dimensions</td>
+            </tr>
+            <tr>
+                <td>Conditional</td>
+                <td>p(word_t | words_1:t-1)</td>
+                <td>p(a_d | s, a_1:d-1)</td>
+            </tr>
+            <tr>
+                <td>Discretization</td>
+                <td>Vocabulary (30k-100k tokens)</td>
+                <td>Bins (128-256 per dim)</td>
+            </tr>
+            <tr>
+                <td>Architecture</td>
+                <td>Transformer</td>
+                <td>Transformer</td>
+            </tr>
+        </table>
+
+        <p><strong>Key insight:</strong> Both decompose complex joint distributions into tractable conditional distributions. The chain rule of probability:</p>
+        \[
+        p(x_1, x_2, \ldots, x_n) = \prod_{i=1}^n p(x_i | x_1, \ldots, x_{i-1})
+        \]
+        <p>applies to both words and action dimensions.</p>
+
+        <p><strong>Practical benefits:</strong> Enables use of proven language model architectures and training techniques (teacher forcing, KV caching) for robot learning.</p>
+    </div>
+
+    <div class="nav-links">
+        <a href="lecture_01_introduction.html">&larr; Previous: Introduction to RL</a>
+        <a href="lecture_03_policy_gradients.html">Next: Policy Gradients &rarr;</a>
+    </div>
+
+</body>
+</html>

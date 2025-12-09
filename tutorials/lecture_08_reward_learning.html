@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 8: Reward Learning - CS224R Tutorial</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mhtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+            color: #333;
+        }
+        h1, h2, h3, h4 {
+            color: #2c3e50;
+        }
+        h1 {
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+        }
+        h2 {
+            border-bottom: 2px solid #bdc3c7;
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 4px solid #f1c40f;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 4px solid #27ae60;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .algorithm {
+            background-color: #f4ecf7;
+            border-left: 4px solid #9b59b6;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .example {
+            background-color: #fbeee6;
+            border-left: 4px solid #e67e22;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        code {
+            background-color: #ecf0f1;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Consolas', 'Courier New', monospace;
+        }
+        pre {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #bdc3c7;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .comparison-table {
+            margin: 20px 0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            padding: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-links">
+        <a href="lecture_07_offline_rl.html">&larr; Previous: Offline RL</a>
+        <a href="lecture_09_rlhf.html">Next: RLHF &rarr;</a>
+    </div>
+
+    <h1>Lecture 8: Reward Learning</h1>
+    <p><strong>CS224R: Deep Reinforcement Learning - Stanford University, Spring 2025</strong></p>
+
+    <h2>Table of Contents</h2>
+    <ol>
+        <li><a href="#introduction">Introduction: Where Do Rewards Come From?</a></li>
+        <li><a href="#problem">The Reward Specification Problem</a></li>
+        <li><a href="#goal-classifiers">Goal Classifiers</a></li>
+        <li><a href="#adversarial">Adversarial Training for Robust Classifiers</a></li>
+        <li><a href="#preferences">Learning from Human Preferences</a></li>
+        <li><a href="#preference-math">Mathematics of Preference Learning</a></li>
+        <li><a href="#llm">Reward Learning for Language Models</a></li>
+        <li><a href="#rlaif">Reinforcement Learning from AI Feedback (RLAIF)</a></li>
+        <li><a href="#comparison">Comparison of Reward Learning Approaches</a></li>
+        <li><a href="#homework">Homework Problems</a></li>
+        <li><a href="#takeaways">Key Takeaways</a></li>
+        <li><a href="#interview">Interview Questions</a></li>
+    </ol>
+
+    <h2 id="introduction">1. Introduction: Where Do Rewards Come From?</h2>
+
+    <h3>1.1 The Reward Assumption</h3>
+
+    <p>Throughout this course, we've assumed access to a reward function \(r(s, a)\). But in practice:</p>
+
+    <ul>
+        <li><strong>Video Games:</strong> Rewards are built into the game (score, win/lose)</li>
+        <li><strong>Real World:</strong> Rewards are NOT given - we must define them!</li>
+    </ul>
+
+    <div class="example">
+        <strong>Real-World Reward Challenges:</strong>
+        <ul>
+            <li><strong>Robotics:</strong> How do you reward "pour water into cup without spilling"?</li>
+            <li><strong>Dialogue Systems:</strong> What makes a chatbot response "good"?</li>
+            <li><strong>Autonomous Driving:</strong> Balance safety, comfort, efficiency, rule-following</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Key Learning Goals:</strong>
+        <ul>
+            <li>Understand why reward specification is fundamentally difficult</li>
+            <li>Learn to use goal classifiers with adversarial training</li>
+            <li>Master preference-based reward learning</li>
+            <li>Connect to RLHF for language models</li>
+        </ul>
+    </div>
+
+    <h2 id="problem">2. The Reward Specification Problem</h2>
+
+    <h3>2.1 Why Hand-Crafting Rewards is Hard</h3>
+
+    <div class="warning">
+        <strong>Problems with Hand-Crafted Rewards:</strong>
+        <ul>
+            <li><strong>Proxy Gaming:</strong> Optimizing a proxy metric that doesn't capture true intent</li>
+            <li><strong>Reward Hacking:</strong> Finding unexpected ways to maximize reward without desired behavior</li>
+            <li><strong>Multi-Objective Trade-offs:</strong> Hard to balance competing objectives</li>
+            <li><strong>Specification Difficulty:</strong> Hard to enumerate all aspects of desired behavior</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>Classic Reward Hacking Examples:</strong>
+        <ul>
+            <li>Racing game agent learns to drive in circles collecting bonuses instead of finishing</li>
+            <li>Robot rewarded for "moving forward" learns to be very tall and fall forward</li>
+            <li>Cleaning robot learns to cover its sensors so it can't see dirt</li>
+        </ul>
+    </div>
+
+    <h3>2.2 Alternative: Learn Rewards from Supervision</h3>
+
+    <p>Instead of hand-crafting rewards, we can <strong>learn them from human input</strong>:</p>
+
+    <table>
+        <tr>
+            <th>Supervision Type</th>
+            <th>Description</th>
+            <th>Example</th>
+        </tr>
+        <tr>
+            <td>Goal Examples</td>
+            <td>Images/states of success</td>
+            <td>Photos of clean room</td>
+        </tr>
+        <tr>
+            <td>Demonstrations</td>
+            <td>Full trajectories of expert</td>
+            <td>Human driving data</td>
+        </tr>
+        <tr>
+            <td>Preferences</td>
+            <td>Comparisons between options</td>
+            <td>"Response A is better than B"</td>
+        </tr>
+        <tr>
+            <td>Language</td>
+            <td>Natural language instructions</td>
+            <td>"Be helpful but not harmful"</td>
+        </tr>
+    </table>
+
+    <h2 id="goal-classifiers">3. Goal Classifiers</h2>
+
+    <h3>3.1 Core Idea</h3>
+
+    <div class="definition">
+        <strong>Goal Classifier:</strong> A binary classifier that distinguishes goal states (success) from non-goal states (failure):
+        \[C_\phi(s) = P(\text{success} | s)\]
+        <p>Use classifier output as reward: \(r(s) = C_\phi(s)\)</p>
+    </div>
+
+    <h3>3.2 Training a Goal Classifier</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Basic Goal Classifier Training</strong>
+        <ol>
+            <li>Collect examples of successful states \(\mathcal{D}^+\) (goal set \(G\))</li>
+            <li>Collect examples of unsuccessful states \(\mathcal{D}^-\)</li>
+            <li>Train binary classifier:
+                \[\min_\phi -\mathbb{E}_{s \in \mathcal{D}^+}[\log C_\phi(s)] - \mathbb{E}_{s \in \mathcal{D}^-}[\log(1 - C_\phi(s))]\]
+            </li>
+            <li>Run RL with \(r(s) = C_\phi(s)\) as reward</li>
+        </ol>
+    </div>
+
+    <div class="example">
+        <strong>Example - Robot Manipulation:</strong>
+        <p>Task: Place pencil case behind notebook</p>
+        <ul>
+            <li><strong>Positive examples:</strong> Photos where pencil case is behind notebook</li>
+            <li><strong>Negative examples:</strong> Photos where pencil case is elsewhere</li>
+            <li><strong>Classifier:</strong> Predicts probability that pencil case is correctly placed</li>
+        </ul>
+    </div>
+
+    <h3>3.3 What Can Go Wrong?</h3>
+
+    <div class="warning">
+        <strong>Classifier Exploitation:</strong>
+        <p>When RL optimizes against the classifier, it may find states where the classifier is wrong!</p>
+        <ul>
+            <li>RL seeks states with high \(C_\phi(s)\)</li>
+            <li>Classifier wasn't trained on states the policy discovers</li>
+            <li>Policy exploits classifier's weaknesses on out-of-distribution states</li>
+        </ul>
+    </div>
+
+    <div class="intuition">
+        <strong>Analogy:</strong> Like a student who finds loopholes in a grading rubric - technically gets high marks but doesn't learn the material.
+    </div>
+
+    <h2 id="adversarial">4. Adversarial Training for Robust Classifiers</h2>
+
+    <h3>4.1 Solution: Update Classifier During RL</h3>
+
+    <p>Key insight: Add states that the RL agent visits as <strong>negative examples</strong> for the classifier!</p>
+
+    <div class="algorithm">
+        <strong>Algorithm: Goal Classifier with Adversarial Training</strong>
+        <ol>
+            <li>Collect initial positive examples \(\mathcal{D}^+\) and negative examples \(\mathcal{D}^-\)</li>
+            <li><strong>Repeat:</strong>
+                <ul>
+                    <li>Update classifier on \(\mathcal{D}^+\) and \(\mathcal{D}^-\) (balanced 50/50)</li>
+                    <li>Collect experience \((s_t, a_t, \ldots)\) using current policy \(\pi\)</li>
+                    <li>Update policy \(\pi\) using classifier-based reward</li>
+                    <li>Add visited states to negatives: \(\mathcal{D}^- \leftarrow \mathcal{D}^- \cup \{s_t\}\)</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <h3>4.2 Why This Works</h3>
+
+    <div class="intuition">
+        <strong>Intuition:</strong>
+        <ul>
+            <li>Any state the policy visits that's NOT a true success gets added as negative</li>
+            <li>Classifier can no longer be fooled by those states</li>
+            <li>Policy must find genuinely good states to get reward</li>
+        </ul>
+    </div>
+
+    <h3>4.3 Critical Detail: Dataset Balancing</h3>
+
+    <div class="warning">
+        <strong>Must Balance Dataset 50/50!</strong>
+        <p>Without balancing:</p>
+        <ul>
+            <li>Negatives will grow much faster than positives</li>
+            <li>Classifier will predict negative everywhere</li>
+            <li>Policy gets no useful signal</li>
+        </ul>
+    </div>
+
+    <h3>4.4 What About False Negatives?</h3>
+
+    <p>Sometimes the policy <em>does</em> visit true success states, which get incorrectly added as negatives!</p>
+
+    <div class="key-takeaway">
+        <strong>Key Insight:</strong> With balanced datasets, even with false negatives, the classifier will still output \(P(\text{success}) > 0.5\) for true positives!
+
+        <p>Example breakdown:</p>
+        <ul>
+            <li>50% of data: True positives (labeled correctly)</li>
+            <li>40% of data: False negatives (true positives labeled as negative)</li>
+            <li>10% of data: True negatives (labeled correctly)</li>
+        </ul>
+        <p>Result: True positives will still have higher probability than true negatives.</p>
+    </div>
+
+    <h3>4.5 Connection to GANs</h3>
+
+    <p>This is exactly the structure of a <strong>Generative Adversarial Network (GAN)</strong>:</p>
+
+    <table>
+        <tr>
+            <th>GAN Component</th>
+            <th>Goal Classifier Analog</th>
+        </tr>
+        <tr>
+            <td>Discriminator</td>
+            <td>Goal classifier \(C_\phi\)</td>
+        </tr>
+        <tr>
+            <td>Generator</td>
+            <td>RL policy \(\pi_\theta\)</td>
+        </tr>
+        <tr>
+            <td>Real data</td>
+            <td>Goal state examples \(\mathcal{D}^+\)</td>
+        </tr>
+        <tr>
+            <td>Generated data</td>
+            <td>States visited by policy</td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <strong>At Convergence:</strong> The "generator" (policy) produces states that match the distribution of true goal states - i.e., it solves the task!
+    </div>
+
+    <h3>4.6 Practical Results</h3>
+
+    <div class="example">
+        <strong>Robot Manipulation Results:</strong>
+        <ul>
+            <li>50 demonstrations used (final states as positives)</li>
+            <li>Direct imitation learning: 26% success</li>
+            <li>RL with learned classifier: 62% success</li>
+            <li>Key: Classifier regularization is crucial to prevent overfitting</li>
+        </ul>
+    </div>
+
+    <h2 id="preferences">5. Learning from Human Preferences</h2>
+
+    <h3>5.1 Motivation</h3>
+
+    <p>Goal classifiers require example goal states, which can be hard to provide. An alternative: <strong>pairwise preferences</strong>!</p>
+
+    <div class="example">
+        <strong>Which is Easier?</strong>
+        <ul>
+            <li>"Rate this trajectory from 1-10" - Hard!</li>
+            <li>"Which trajectory is better: A or B?" - Easy!</li>
+        </ul>
+        <p>Relative comparisons are cognitively much simpler than absolute evaluations.</p>
+    </div>
+
+    <h3>5.2 Preference Data</h3>
+
+    <div class="definition">
+        <strong>Preference Data:</strong> A dataset of trajectory pairs with human comparisons:
+        \[\mathcal{D} = \{(\tau_w, \tau_l)\}\]
+        <p>where \(\tau_w \succ \tau_l\) means "trajectory \(\tau_w\) is preferred over trajectory \(\tau_l\)".</p>
+    </div>
+
+    <h2 id="preference-math">6. Mathematics of Preference Learning</h2>
+
+    <h3>6.1 What Preferences Tell Us</h3>
+
+    <p>If human says \(\tau_w \succ \tau_l\), this suggests:</p>
+    \[\sum_{(s,a) \in \tau_w} r(s, a) > \sum_{(s,a) \in \tau_l} r(s, a)\]
+
+    <p>Using shorthand \(r(\tau) = \sum_{(s,a) \in \tau} r(s, a)\):</p>
+    \[r(\tau_w) > r(\tau_l)\]
+
+    <h3>6.2 Bradley-Terry Model</h3>
+
+    <p>Model the probability that \(\tau_a\) is preferred over \(\tau_b\):</p>
+
+    <div class="definition">
+        <strong>Bradley-Terry Model:</strong>
+        \[P(\tau_a \succ \tau_b) = \sigma(r_\theta(\tau_a) - r_\theta(\tau_b))\]
+        <p>where \(\sigma(x) = \frac{1}{1 + e^{-x}}\) is the sigmoid function.</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong>
+        <ul>
+            <li>If \(r(\tau_a) \gg r(\tau_b)\), then \(\sigma(\cdot) \approx 1\)</li>
+            <li>If \(r(\tau_a) = r(\tau_b)\), then \(\sigma(\cdot) = 0.5\)</li>
+            <li>If \(r(\tau_a) \ll r(\tau_b)\), then \(\sigma(\cdot) \approx 0\)</li>
+        </ul>
+    </div>
+
+    <h3>6.3 Reward Learning Objective</h3>
+
+    <p>Maximize log-likelihood of observed preferences:</p>
+
+    <div class="definition">
+        <strong>Preference Learning Loss:</strong>
+        \[\max_\theta \mathbb{E}_{(\tau_w, \tau_l) \sim \mathcal{D}}\left[\log \sigma(r_\theta(\tau_w) - r_\theta(\tau_l))\right]\]
+    </div>
+
+    <p>Equivalently, minimize the negative log-likelihood (cross-entropy loss):</p>
+    \[\min_\theta -\mathbb{E}_{(\tau_w, \tau_l)}\left[\log \sigma(r_\theta(\tau_w) - r_\theta(\tau_l))\right]\]
+
+    <h3>6.4 Computing Trajectory Rewards</h3>
+
+    <p>The reward model \(r_\theta(s, a)\) is a neural network. Trajectory reward:</p>
+    \[r_\theta(\tau) = \sum_{(s_t, a_t) \in \tau} r_\theta(s_t, a_t)\]
+
+    <div class="example">
+        <strong>Note on Partial Trajectories:</strong>
+        <p>Preferences can be on full trajectories OR partial segments. For long tasks (e.g., driving Palo Alto → SF), comparing segments is more informative.</p>
+    </div>
+
+    <h3>6.5 Full Preference Learning Algorithm</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Reward Learning from Preferences</strong>
+        <ol>
+            <li>Given dataset \(\{\tau_i\}\), sample batches of \(k\) trajectories</li>
+            <li>Ask humans to rank the \(k\) trajectories</li>
+            <li>Convert ranking to \(\binom{k}{2}\) pairwise comparisons</li>
+            <li>Compute \(r_\theta(\tau_1), \ldots, r_\theta(\tau_k)\) under current reward model</li>
+            <li>Compute gradient: \(\nabla_\theta \mathbb{E}_{(\tau_w, \tau_l)}[\log \sigma(r_\theta(\tau_w) - r_\theta(\tau_l))]\)</li>
+            <li>Update \(\theta\) using gradient descent</li>
+            <li>Repeat</li>
+        </ol>
+    </div>
+
+    <h3>6.6 Online Preference Collection</h3>
+
+    <p>Can also collect preferences <strong>in the loop of RL</strong>:</p>
+
+    <div class="algorithm">
+        <strong>Algorithm: Online Preference Learning</strong>
+        <ol>
+            <li>Collect trajectories from current policy \(\pi_\theta\)</li>
+            <li>Ask humans to compare trajectory pairs</li>
+            <li>Update reward model \(r_\phi\) with new preferences</li>
+            <li>Update policy \(\pi_\theta\) to maximize \(r_\phi\)</li>
+            <li>Repeat</li>
+        </ol>
+    </div>
+
+    <h2 id="llm">7. Reward Learning for Language Models</h2>
+
+    <h3>7.1 The LLM Training Pipeline</h3>
+
+    <div class="definition">
+        <strong>Three-Stage LLM Training:</strong>
+        <ol>
+            <li><strong>Pre-training:</strong> Next-token prediction on large, mixed-quality corpus</li>
+            <li><strong>Supervised Fine-Tuning (SFT):</strong> Imitation learning on (prompt, response) pairs</li>
+            <li><strong>RLHF:</strong> Reinforcement learning from human feedback</li>
+        </ol>
+    </div>
+
+    <h3>7.2 Preference Data for LLMs</h3>
+
+    <p>For language models:</p>
+    <ul>
+        <li><strong>Trajectory:</strong> Response \(y\) to prompt \(x\)</li>
+        <li><strong>Preference:</strong> "Response \(y_1\) is better than \(y_2\) for prompt \(x\)"</li>
+        <li><strong>Reward Model:</strong> \(r_\phi(x, y)\) scores how good response \(y\) is for prompt \(x\)</li>
+    </ul>
+
+    <div class="example">
+        <strong>Example:</strong>
+        <p>Prompt: "How do I cook an omelet?"</p>
+        <p>Response A: [detailed cooking instructions]</p>
+        <p>Response B: [vague, unhelpful response]</p>
+        <p>Preference: A &succ; B</p>
+    </div>
+
+    <h3>7.3 RLHF for LLMs (Preview)</h3>
+
+    <p>Once we have a reward model \(r_\phi(x, y)\):</p>
+
+    <div class="algorithm">
+        <strong>RLHF Fine-tuning (Simplified):</strong>
+        <ol>
+            <li>Sample prompt \(x\) from dataset</li>
+            <li>Generate response \(y \sim \pi_\theta(\cdot|x)\)</li>
+            <li>Compute reward \(r_\phi(x, y)\)</li>
+            <li>Update policy \(\pi_\theta\) using policy gradient (e.g., PPO)</li>
+        </ol>
+    </div>
+
+    <h2 id="rlaif">8. Reinforcement Learning from AI Feedback (RLAIF)</h2>
+
+    <h3>8.1 Using AI as a Judge</h3>
+
+    <p>Instead of human annotators, use another language model to provide preferences!</p>
+
+    <div class="definition">
+        <strong>RLAIF:</strong> Train a reward model using preferences from another (often stronger) language model.
+    </div>
+
+    <div class="intuition">
+        <strong>Key Insight:</strong> <em>Critique is easier than generation!</em>
+        <p>A model can often correctly judge which of two responses is better, even if it couldn't generate the better response itself.</p>
+    </div>
+
+    <h3>8.2 Constitutional AI</h3>
+
+    <p>Example application: Reducing harmful outputs</p>
+    <ol>
+        <li>Generate two responses to a prompt</li>
+        <li>Ask an AI: "Which response is less harmful?"</li>
+        <li>Use AI's preference to train reward model</li>
+        <li>Fine-tune model to maximize reward</li>
+    </ol>
+
+    <div class="example">
+        <strong>Advantages of RLAIF:</strong>
+        <ul>
+            <li>Scalable: No human annotators needed</li>
+            <li>Consistent: AI gives more consistent judgments</li>
+            <li>Customizable: Can specify criteria (helpfulness, harmlessness, etc.)</li>
+        </ul>
+    </div>
+
+    <h2 id="comparison">9. Comparison of Reward Learning Approaches</h2>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Approach</th>
+            <th>Supervision</th>
+            <th>Pros</th>
+            <th>Cons</th>
+        </tr>
+        <tr>
+            <td>Goal Classifiers</td>
+            <td>Example goal states</td>
+            <td>Simple, practical</td>
+            <td>Needs goal examples, adversarial training can be unstable</td>
+        </tr>
+        <tr>
+            <td>Demonstration Matching</td>
+            <td>Full trajectories</td>
+            <td>Rich supervision</td>
+            <td>Hard to collect demos, can't exceed expert</td>
+        </tr>
+        <tr>
+            <td>Human Preferences</td>
+            <td>Pairwise comparisons</td>
+            <td>Easy to provide, deployed at scale</td>
+            <td>May need online collection, expensive</td>
+        </tr>
+        <tr>
+            <td>AI Feedback (RLAIF)</td>
+            <td>AI judgments</td>
+            <td>Scalable, consistent</td>
+            <td>Limited by AI's judgment quality</td>
+        </tr>
+    </table>
+
+    <h2 id="homework">10. Homework Problems</h2>
+
+    <h3>Problem 1: Goal Classifier Analysis</h3>
+    <p>Consider a 2D navigation task where the goal is to reach the top-right corner of a grid. You have 10 positive examples (goal states) and 10 negative examples (non-goal states, all from the bottom-left quadrant).</p>
+
+    <p>(a) Draw a plausible decision boundary for a simple linear classifier.</p>
+    <p>(b) Explain how an RL agent might exploit this classifier.</p>
+    <p>(c) After adding adversarial training with 20 visited states (some in top-left and bottom-right quadrants), what happens to the decision boundary?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) A linear classifier might draw a diagonal line from top-left to bottom-right, classifying the top-right as positive and bottom-left as negative.</p>
+        <p>(b) The agent might exploit by going to the top-left or bottom-right corners, where the classifier is uncertain or wrong (not trained on these regions). The classifier might incorrectly predict these are goals.</p>
+        <p>(c) With adversarial training, visited states in top-left and bottom-right are added as negatives. The decision boundary will tighten around the true goal region (top-right), becoming more accurate.</p>
+    </div>
+
+    <h3>Problem 2: Preference Learning Mathematics</h3>
+    <p>Given three trajectories with true rewards \(r(\tau_1) = 10\), \(r(\tau_2) = 5\), \(r(\tau_3) = 2\):</p>
+
+    <p>(a) Under the Bradley-Terry model, what is \(P(\tau_1 \succ \tau_3)\)?</p>
+    <p>(b) If a reward model predicts \(\hat{r}(\tau_1) = 8\), \(\hat{r}(\tau_2) = 7\), \(\hat{r}(\tau_3) = 3\), what is the preference learning loss for the pair \((\tau_1, \tau_3)\)?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) \(P(\tau_1 \succ \tau_3) = \sigma(10 - 2) = \sigma(8) = \frac{1}{1 + e^{-8}} \approx 0.9997\)</p>
+        <p>(b) For pair \((\tau_1, \tau_3)\) with \(\tau_1 \succ \tau_3\):
+        \[\text{Loss} = -\log \sigma(\hat{r}(\tau_1) - \hat{r}(\tau_3)) = -\log \sigma(8 - 3) = -\log \sigma(5)\]
+        \[= -\log \frac{1}{1 + e^{-5}} = \log(1 + e^{-5}) \approx 0.0067\]</p>
+    </div>
+
+    <h3>Problem 3: Dataset Balancing</h3>
+    <p>In adversarial goal classifier training, explain mathematically why 50/50 balancing ensures true positives will have classifier output &gt; 0.5, even when many false negatives are present.</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>Let \(P^+\) be true positives, \(P^-\) be true negatives, and \(FN\) be false negatives (true positives labeled as negatives).</p>
+
+        <p>With 50/50 balancing, the classifier sees:</p>
+        <ul>
+            <li>50% positives: all from \(P^+\)</li>
+            <li>50% negatives: mix of \(P^-\) and \(FN\)</li>
+        </ul>
+
+        <p>For a true positive state \(s \in P^+\):</p>
+        <ul>
+            <li>It appears in the positive set with weight 50%</li>
+            <li>If also in \(FN\), it appears in negatives with weight &lt; 50%</li>
+        </ul>
+
+        <p>The classifier learns: \(C(s) = \frac{w^+(s)}{w^+(s) + w^-(s)}\)</p>
+
+        <p>For true positives: \(w^+(s) = 0.5\), \(w^-(s) < 0.5\) (since some negatives are true negatives)</p>
+        <p>Therefore: \(C(s) > 0.5\)</p>
+
+        <p>The classifier will output &gt; 0.5 for true positives as long as there are ANY true negatives in the negative set.</p>
+    </div>
+
+    <h3>Problem 4: RLAIF Design</h3>
+    <p>You want to train a language model to be both helpful AND concise. Design an RLAIF system for this. What prompts would you give to the AI judge? What could go wrong?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p><strong>AI Judge Prompts:</strong></p>
+        <ul>
+            <li>"Given this question and two responses, which response better answers the question while being appropriately concise?"</li>
+            <li>Or split into two judgments: "Which is more helpful?" and "Which is more concise?" and combine</li>
+        </ul>
+
+        <p><strong>Potential Issues:</strong></p>
+        <ul>
+            <li><strong>Conflicting objectives:</strong> Very concise responses may be less helpful; judge may inconsistently weight these</li>
+            <li><strong>Judge exploitation:</strong> Model may learn superficial cues that fool the judge</li>
+            <li><strong>Judge limitations:</strong> AI judge may have blind spots or biases</li>
+            <li><strong>Reward hacking:</strong> Model learns to produce responses that "look" concise and helpful but aren't</li>
+        </ul>
+
+        <p><strong>Mitigations:</strong></p>
+        <ul>
+            <li>Use multiple judges with different criteria</li>
+            <li>Include human validation on subset</li>
+            <li>Regularize toward SFT policy to prevent exploitation</li>
+        </ul>
+    </div>
+
+    <h2 id="takeaways">11. Key Takeaways</h2>
+
+    <div class="key-takeaway">
+        <strong>Must-Know Concepts for Exams:</strong>
+
+        <h4>1. Rewards Can't Be Taken for Granted</h4>
+        <p>Real-world RL requires learning or specifying rewards - they're not given!</p>
+
+        <h4>2. Goal Classifiers</h4>
+        \[C_\phi(s) = P(\text{success} | s)\]
+        <p>Train on positive (goal) and negative examples. Use classifier output as reward.</p>
+
+        <h4>3. Adversarial Training</h4>
+        <p>Add visited states as negatives to prevent classifier exploitation. Balance dataset 50/50.</p>
+
+        <h4>4. Bradley-Terry Preference Model</h4>
+        \[P(\tau_w \succ \tau_l) = \sigma(r_\theta(\tau_w) - r_\theta(\tau_l))\]
+
+        <h4>5. Preference Learning Objective</h4>
+        \[\max_\theta \mathbb{E}_{(\tau_w, \tau_l)}[\log \sigma(r_\theta(\tau_w) - r_\theta(\tau_l))]\]
+
+        <h4>6. LLM Training Pipeline</h4>
+        <p>Pre-training → SFT → RLHF</p>
+
+        <h4>7. RLAIF</h4>
+        <p>Use AI to provide preferences. Key insight: critique is easier than generation.</p>
+    </div>
+
+    <h2 id="interview">12. Interview Questions</h2>
+
+    <h3>Q1: Why is hand-crafting reward functions problematic?</h3>
+    <p><strong>Answer:</strong> Hand-crafted rewards suffer from several issues:</p>
+    <ul>
+        <li><strong>Reward hacking:</strong> Agents find unintended ways to maximize the proxy reward</li>
+        <li><strong>Specification difficulty:</strong> Hard to enumerate all aspects of desired behavior</li>
+        <li><strong>Multi-objective trade-offs:</strong> Hard to balance competing objectives</li>
+        <li><strong>Domain knowledge:</strong> May require extensive expertise to design good rewards</li>
+    </ul>
+    <p>Learning rewards from human feedback addresses these by letting humans communicate intent directly.</p>
+
+    <h3>Q2: Why do goal classifiers need adversarial training?</h3>
+    <p><strong>Answer:</strong> A pre-trained classifier is only accurate on its training distribution. When an RL agent optimizes against it, the agent explores states the classifier wasn't trained on. On these out-of-distribution states, the classifier may erroneously predict high reward. The agent "exploits" these weaknesses, getting high classifier output without actually achieving the goal.</p>
+    <p>Adversarial training fixes this by adding visited states as negatives, ensuring the classifier becomes accurate wherever the policy goes.</p>
+
+    <h3>Q3: Why are pairwise preferences easier for humans than absolute ratings?</h3>
+    <p><strong>Answer:</strong> Psychological research shows humans are better at relative comparisons than absolute judgments:</p>
+    <ul>
+        <li>No need to calibrate an internal scale</li>
+        <li>Easier to identify differences when comparing side-by-side</li>
+        <li>More consistent across annotators</li>
+        <li>Doesn't require domain expertise to judge "better"</li>
+    </ul>
+
+    <h3>Q4: Explain the Bradley-Terry model and its use in preference learning.</h3>
+    <p><strong>Answer:</strong> The Bradley-Terry model defines the probability that item A is preferred over item B as:</p>
+    \[P(A \succ B) = \frac{e^{s_A}}{e^{s_A} + e^{s_B}} = \sigma(s_A - s_B)\]
+    <p>where \(s_A, s_B\) are "strengths" (in our case, reward values).</p>
+    <p>In preference learning, we parameterize reward as \(r_\theta\) and maximize the likelihood of observed preferences. This gives us a reward function that assigns higher values to preferred trajectories.</p>
+
+    <h3>Q5: What is RLAIF and why does it work?</h3>
+    <p><strong>Answer:</strong> RLAIF (Reinforcement Learning from AI Feedback) uses another language model to provide preferences instead of humans. It works because:</p>
+    <ul>
+        <li><strong>Critique &lt; Generation:</strong> Judging which of two responses is better is easier than generating the better response</li>
+        <li><strong>Scalability:</strong> AI can provide unlimited, consistent preferences</li>
+        <li><strong>Customizability:</strong> Can specify criteria (helpful, harmless, honest) explicitly</li>
+    </ul>
+    <p>Limitations: AI judge has its own biases and limitations, may be fooled by the model being trained.</p>
+
+    <h3>Q6: How does goal classifier training relate to GANs?</h3>
+    <p><strong>Answer:</strong> The adversarial goal classifier setup is mathematically equivalent to a GAN:</p>
+    <table>
+        <tr><th>GAN</th><th>Goal Classifier</th></tr>
+        <tr><td>Generator</td><td>RL policy (generates state trajectories)</td></tr>
+        <tr><td>Discriminator</td><td>Goal classifier</td></tr>
+        <tr><td>Real data</td><td>Goal state examples</td></tr>
+        <tr><td>Generated data</td><td>States visited by policy</td></tr>
+    </table>
+    <p>At convergence, the generator (policy) produces states matching the real data distribution (achieves goals). The same stabilization techniques from GANs (spectral normalization, gradient penalties) help here too.</p>
+
+    <div class="nav-links">
+        <a href="lecture_07_offline_rl.html">&larr; Previous: Offline RL</a>
+        <a href="lecture_09_rlhf.html">Next: RLHF &rarr;</a>
+    </div>
+
+</body>
+</html>

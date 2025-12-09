@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 13: Meta Reinforcement Learning | CS224R Deep RL</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1, h2, h3, h4 {
+            color: #2c3e50;
+            margin-top: 1.5em;
+        }
+        h1 {
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            border-bottom: 2px solid #e74c3c;
+            padding-bottom: 10px;
+            font-size: 1.7em;
+        }
+        h3 {
+            color: #8e44ad;
+            font-size: 1.4em;
+        }
+        .definition {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .definition h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .intuition {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .intuition h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .warning {
+            background: linear-gradient(135deg, #ff9a56 0%, #ff6b6b 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .warning h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .key-takeaway {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .key-takeaway h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .algorithm {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+        }
+        .algorithm h4 {
+            color: #3498db;
+            margin-top: 0;
+        }
+        .example {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .example h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background: #3498db;
+            color: white;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .math-block {
+            background: white;
+            padding: 20px;
+            border-left: 4px solid #9b59b6;
+            margin: 20px 0;
+            overflow-x: auto;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .homework {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            color: #333;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .homework h4 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        .solution {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 10px;
+            border-left: 4px solid #27ae60;
+        }
+        .interview {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            color: #333;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .interview h4 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        code {
+            background: #e8e8e8;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            padding: 10px 0;
+            border-top: 1px solid #ddd;
+            border-bottom: 1px solid #ddd;
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+        .highlight {
+            background: #ffffcc;
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Lecture 13: Meta Reinforcement Learning</h1>
+
+    <div class="nav-links">
+        <a href="lecture_12_multi_task_rl.html">&larr; Previous: Multi-Task & Goal-Conditioned RL</a>
+        <a href="lecture_14_exploration.html">Next: Exploration &rarr;</a>
+    </div>
+
+    <h2>1. Introduction: Learning to Learn</h2>
+
+    <p>Consider learning to use a new espresso machine. A human with coffee-making experience can figure it out in minutes. A standard RL agent starting from scratch would need millions of attempts. Why? <strong>Humans aren't starting from scratch</strong> - they leverage prior experience.</p>
+
+    <div class="definition">
+        <h4>Definition: Meta-RL (Learning to Learn)</h4>
+        <p><strong>Meta Reinforcement Learning</strong> trains an agent that can quickly adapt to new tasks using only a small amount of experience. The agent learns <em>how to learn</em> from a distribution of training tasks, then applies this learning ability to new test tasks.</p>
+        <p>Key equation:</p>
+        $$\text{Training: } \mathcal{T}_1, \ldots, \mathcal{T}_n \rightarrow \text{Learn-to-Learn Algorithm}$$
+        $$\text{Testing: } \mathcal{T}_{\text{test}} + \text{few examples} \rightarrow \text{Adapted Policy}$$
+    </div>
+
+    <h3>1.1 Why Not Just Use Transfer Learning?</h3>
+
+    <p>We have several approaches for leveraging previous experience:</p>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Approach</th>
+            <th>Method</th>
+            <th>Limitation</th>
+        </tr>
+        <tr>
+            <td><strong>Forward Transfer</strong></td>
+            <td>Train on source, fine-tune on target</td>
+            <td>Source & target must be very similar</td>
+        </tr>
+        <tr>
+            <td><strong>Multi-Task Learning</strong></td>
+            <td>Train on many tasks, use task identifier</td>
+            <td>Zero-shot only; no adaptation</td>
+        </tr>
+        <tr>
+            <td><strong>Meta-Learning</strong></td>
+            <td>Learn to adapt from few examples</td>
+            <td>Requires task distribution; test ∈ distribution</td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <h4>The Key Difference</h4>
+        <p><strong>Multi-Task:</strong> Task identifier \(z\) is given as input (e.g., language prompt)</p>
+        <p><strong>Meta-RL:</strong> Task identifier is <em>inferred</em> from experience. The "prompt" is a dataset!</p>
+        $$\text{Multi-Task: } \pi(a | s, z) \quad \text{vs} \quad \text{Meta-RL: } \pi(a | s, \mathcal{D}_{\text{train}})$$
+    </div>
+
+    <h3>1.2 Meta-RL Problem Setup</h3>
+
+    <div class="math-block">
+        <p><strong>Training Phase (Meta-Training):</strong></p>
+        <ul>
+            <li>Given tasks \(\mathcal{T}_1, \ldots, \mathcal{T}_n\) from task distribution \(p(\mathcal{T})\)</li>
+            <li>Each task is an MDP: \(\mathcal{T}_i = (\mathcal{S}_i, \mathcal{A}_i, p_i(s_1), p_i(s'|s,a), r_i(s,a))\)</li>
+            <li>Learn an adaptation mechanism that can solve new tasks quickly</li>
+        </ul>
+
+        <p><strong>Testing Phase (Meta-Testing):</strong></p>
+        <ul>
+            <li>Given new task \(\mathcal{T}_{\text{test}} \sim p(\mathcal{T})\)</li>
+            <li>Collect small amount of experience \(\mathcal{D}_{\text{train}}\) (k episodes or k timesteps)</li>
+            <li>Adapt to produce policy that solves \(\mathcal{T}_{\text{test}}\)</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <h4>Maze Navigation Example</h4>
+        <p><strong>Training:</strong> Learn to quickly solve mazes by training on 1000 different mazes.</p>
+        <p><strong>Testing:</strong> Given a new maze, explore for 1 episode, then navigate directly to the goal.</p>
+        <p>The agent learns <em>how to explore efficiently</em> and <em>how to use exploration information</em> to solve the task.</p>
+    </div>
+
+    <h3>1.3 The Exploration-Exploitation Trade-off in Meta-RL</h3>
+
+    <div class="warning">
+        <h4>Unique Challenge</h4>
+        <p>Unlike supervised few-shot learning where the training dataset is given, in Meta-RL the agent <strong>constructs its own training data</strong> through exploration!</p>
+        <p>The agent must:</p>
+        <ol>
+            <li><strong>Explore</strong> to gather informative experience about the new task</li>
+            <li><strong>Exploit</strong> that information to maximize reward</li>
+        </ol>
+        <p>Both happen within the same limited time budget!</p>
+    </div>
+
+    <h2>2. Few-Shot Learning Context</h2>
+
+    <h3>2.1 Few-Shot Learning in Supervised Settings</h3>
+
+    <p>Before diving into Meta-RL, let's understand few-shot learning in simpler settings:</p>
+
+    <div class="example">
+        <h4>Few-Shot Image Classification</h4>
+        <p>Given 3 images of Braque paintings and 3 images of Cezanne paintings, classify a new painting.</p>
+        <p>The model is trained on many such "classify with few examples" tasks, learning to:</p>
+        $$\hat{y} = f(x_{\text{test}}, \mathcal{D}_{\text{train}})$$
+        <p>where \(\mathcal{D}_{\text{train}}\) contains the few labeled examples.</p>
+    </div>
+
+    <div class="example">
+        <h4>In-Context Learning in LLMs</h4>
+        <p><strong>Prompt:</strong></p>
+        <pre>
+Poor English input: I eated the purple berries.
+Good English output: I ate the purple berries.
+
+Poor English input: She don't know nothing.
+Good English output: She doesn't know anything.
+
+Poor English input: We goed to the store.
+Good English output: ???
+        </pre>
+        <p>The LLM learns to use in-context examples to perform the task.</p>
+    </div>
+
+    <h3>2.2 Few-Shot Learning in RL vs Supervised Learning</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Aspect</th>
+            <th>Supervised Few-Shot</th>
+            <th>Meta-RL</th>
+        </tr>
+        <tr>
+            <td>Training data</td>
+            <td>Given: \((x_1, y_1), \ldots, (x_k, y_k)\)</td>
+            <td><strong>Collected</strong> by the agent through exploration</td>
+        </tr>
+        <tr>
+            <td>Output</td>
+            <td>Prediction for query \(x_{\text{test}}\)</td>
+            <td>Policy that acts in the environment</td>
+        </tr>
+        <tr>
+            <td>Feedback</td>
+            <td>Labels \(y\)</td>
+            <td>Rewards \(r\) (often sparse)</td>
+        </tr>
+        <tr>
+            <td>Key challenge</td>
+            <td>Generalization from few examples</td>
+            <td>Exploration + Generalization</td>
+        </tr>
+    </table>
+
+    <h2>3. Black-Box Meta-RL</h2>
+
+    <h3>3.1 The Core Idea</h3>
+
+    <p>The simplest approach to Meta-RL: train a <strong>recurrent neural network</strong> (or Transformer) that takes experience as input and outputs actions.</p>
+
+    <div class="definition">
+        <h4>Definition: Black-Box Meta-RL</h4>
+        <p>Train a neural network with memory that conditions on all past experience within a task:</p>
+        $$a_t \sim \pi_\theta(a_t | s_t, \underbrace{s_1, a_1, r_1, s_2, a_2, r_2, \ldots, s_{t-1}, a_{t-1}, r_{t-1}}_{\text{Experience so far in this task}})$$
+        <p>The network learns to:</p>
+        <ol>
+            <li>Infer what task it's in from experience</li>
+            <li>Explore efficiently to gather useful information</li>
+            <li>Exploit that information to maximize reward</li>
+        </ol>
+    </div>
+
+    <h3>3.2 Key Differences from Standard RL with Memory</h3>
+
+    <div class="intuition">
+        <h4>What Makes This Meta-RL?</h4>
+        <ol>
+            <li><strong>Reward as input:</strong> The policy sees rewards \(r_t\) as input, using them to infer the task</li>
+            <li><strong>Memory spans episodes:</strong> Hidden state persists across multiple episodes within a task</li>
+            <li><strong>Training across tasks:</strong> Optimized over a distribution of MDPs, not one MDP</li>
+        </ol>
+        <p>Standard RL with memory: Memory helps with partial observability within one MDP</p>
+        <p>Meta-RL: Memory helps infer which MDP you're in and adapt accordingly</p>
+    </div>
+
+    <h3>3.3 The Black-Box Meta-RL Algorithm</h3>
+
+    <div class="algorithm">
+        <h4>Algorithm: Black-Box Meta-RL Training</h4>
+        <pre>
+Initialize: Policy network π_θ with memory (RNN/LSTM/Transformer)
+
+For each iteration:
+  1. Sample task T_i from task distribution p(T)
+
+  2. Reset memory state h_0 = 0
+
+  3. Roll out π_θ in task T_i for N episodes:
+     For episode n = 1 to N:
+       For timestep t = 1 to H:
+         - Input current state s_t and memory h_t
+         - Output action a_t and updated memory h_{t+1}
+         - Execute a_t, observe r_t, s_{t+1}
+         - Store (s_t, a_t, r_t, s_{t+1}) in buffer
+       (Memory h carries across episodes within this task!)
+
+  4. (Optional) Store episodes in per-task replay buffer D_i
+
+  5. Update θ to maximize:
+     J(θ) = Σ_i E_{π_θ}[Σ_t γ^t r_t | T_i]
+
+     (Sum of discounted returns across all training tasks)
+        </pre>
+    </div>
+
+    <div class="algorithm">
+        <h4>Algorithm: Black-Box Meta-RL Testing</h4>
+        <pre>
+Given: New task T_test, trained policy π_θ
+
+1. Reset memory state h_0 = 0
+
+2. Roll out π_θ in T_test for up to N episodes:
+   - The policy explores in early episodes
+   - Memory accumulates information about the task
+   - Later episodes exploit this knowledge
+
+3. Return policy behavior in final episodes
+        </pre>
+    </div>
+
+    <h3>3.4 Architecture Choices</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Architecture</th>
+            <th>Properties</th>
+            <th>Used In</th>
+        </tr>
+        <tr>
+            <td><strong>LSTM/GRU</strong></td>
+            <td>Sequential processing, fixed-size memory</td>
+            <td>RL², SNAIL (early work)</td>
+        </tr>
+        <tr>
+            <td><strong>Transformer</strong></td>
+            <td>Self-attention over full history, parallelizable</td>
+            <td>Algorithm Distillation, Modern Meta-RL</td>
+        </tr>
+        <tr>
+            <td><strong>Deep Set</strong></td>
+            <td>Permutation-invariant aggregation, very fast</td>
+            <td>PEARL, MAML variants</td>
+        </tr>
+    </table>
+
+    <h3>3.5 Example: Maze Navigation</h3>
+
+    <div class="example">
+        <h4>Results from Meta-RL Maze Navigation</h4>
+        <p><strong>Setup:</strong></p>
+        <ul>
+            <li>Train on 1000 small mazes</li>
+            <li>Test on held-out mazes (including larger ones)</li>
+            <li>N = 2 episodes per task</li>
+        </ul>
+        <p><strong>Behavior:</strong></p>
+        <ul>
+            <li><strong>Episode 1:</strong> Agent explores, building internal map, seeking goal</li>
+            <li><strong>Episode 2:</strong> Agent navigates directly to goal using memory from Episode 1</li>
+        </ul>
+        <p><strong>Key insight:</strong> The agent learns an optimal exploration-exploitation strategy end-to-end from the reward signal!</p>
+    </div>
+
+    <h2>4. Meta-RL as a POMDP</h2>
+
+    <h3>4.1 The Task Inference Perspective</h3>
+
+    <p>Another way to view Meta-RL: the task identity \(z\) is a <strong>hidden variable</strong> that must be inferred from experience.</p>
+
+    <div class="math-block">
+        <p><strong>Meta-RL as a POMDP:</strong></p>
+        <p>The "true state" is:</p>
+        $$s_{\text{true}} = (\bar{s}, z)$$
+        <p>where \(\bar{s}\) is the observable state and \(z\) is the unknown task identity.</p>
+        <p>The agent only observes \(\bar{s}\), so it must infer \(z\) from experience:</p>
+        $$p(z | s_1, a_1, r_1, \ldots, s_t, a_t, r_t)$$
+    </div>
+
+    <div class="intuition">
+        <h4>POMDP vs Standard MDP</h4>
+        <p><strong>Multi-Task RL:</strong> \(z\) is given → Standard MDP with augmented state</p>
+        <p><strong>Meta-RL:</strong> \(z\) is hidden → POMDP where we must infer the task</p>
+        <p>The recurrent policy's hidden state can be thought of as maintaining a <em>belief distribution</em> over tasks.</p>
+    </div>
+
+    <h3>4.2 Latent Task Inference</h3>
+
+    <p>Some Meta-RL methods explicitly model the task posterior:</p>
+
+    <div class="math-block">
+        <p><strong>Task Inference Module:</strong></p>
+        $$q_\phi(z | \tau_{1:t}) = q_\phi(z | s_1, a_1, r_1, \ldots, s_t)$$
+
+        <p>The policy then conditions on the inferred task:</p>
+        $$\pi_\theta(a | s, z)$$
+
+        <p>During execution, sample \(z \sim q_\phi(z | \tau_{1:t})\) and act according to \(\pi_\theta(a | s, z)\).</p>
+    </div>
+
+    <h2>5. Connection to In-Context Learning</h2>
+
+    <h3>5.1 Meta-RL and LLM Test-Time Compute</h3>
+
+    <p>Recent work connects Meta-RL ideas to language model reasoning:</p>
+
+    <div class="example">
+        <h4>Test-Time Compute for Math Problems</h4>
+        <p>Solving a hard math problem is like an MDP:</p>
+        <ul>
+            <li><strong>States:</strong> Current partial solution + scratchpad</li>
+            <li><strong>Actions:</strong> Which proof strategy to try next</li>
+            <li><strong>Reward:</strong> Sparse - only 1 if correct solution found</li>
+        </ul>
+        <p>The model must <em>explore</em> different strategies and <em>exploit</em> the best one.</p>
+        <p>Meta-RL framing: Optimize for efficient use of test-time compute (thinking tokens).</p>
+    </div>
+
+    <h3>5.2 Multi-Task vs Goal-Conditioned vs Meta-RL</h3>
+
+    <div class="math-block">
+        <pre>
+┌─────────────────────────────────────────────────────────────┐
+│                     Relationship Hierarchy                  │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  Multi-Task RL: π(a | s, z)                                 │
+│       │         Task identifier z is given                  │
+│       │                                                     │
+│       ├─── Goal-Conditioned RL: π(a | s, s_g)               │
+│       │         Special case: z = goal state s_g            │
+│       │         r(s) = -d(s, s_g)                           │
+│       │                                                     │
+│       └─── Meta-RL: π(a | s, D_train)                       │
+│                 "Task identifier" is inferred from data      │
+│                 Few-shot adaptation, not zero-shot          │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+        </pre>
+    </div>
+
+    <h2>6. The Exploration Challenge in Meta-RL</h2>
+
+    <h3>6.1 The Chicken-and-Egg Problem</h3>
+
+    <div class="warning">
+        <h4>Why End-to-End Optimization is Hard</h4>
+        <p>Consider a robot searching hallways for a goal:</p>
+        <ul>
+            <li>Different tasks = goal in different hallways</li>
+            <li>A sign at the start tells you which hallway</li>
+        </ul>
+        <p><strong>Problem:</strong> Learning exploration requires successful exploitation (to get reward signal), but successful exploitation requires good exploration (to find the goal)!</p>
+    </div>
+
+    <h4>Trajectory Analysis</h4>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Trajectory</th>
+            <th>What Happens</th>
+            <th>Learning Signal</th>
+        </tr>
+        <tr>
+            <td>Lucky: Go straight to correct goal</td>
+            <td>Get reward by chance</td>
+            <td>Bad! Didn't learn to explore</td>
+        </tr>
+        <tr>
+            <td>Explore wrong hall, then correct</td>
+            <td>Learn by ruling out options</td>
+            <td>Okay, but suboptimal exploration</td>
+        </tr>
+        <tr>
+            <td>Read sign, stay in place</td>
+            <td>Got info but no reward</td>
+            <td>Bad! No reward signal</td>
+        </tr>
+        <tr>
+            <td>Read sign, go to correct goal</td>
+            <td>Optimal behavior</td>
+            <td>Good! But hard to discover</td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <h4>The Core Issue</h4>
+        <p>You only get learning signal when exploration AND exploitation are both successful. Getting both right by chance is exponentially unlikely!</p>
+        <p>This is sometimes called the <strong>coupling problem</strong> between exploration and exploitation in meta-RL.</p>
+    </div>
+
+    <h3>6.2 Solutions to the Exploration Challenge</h3>
+
+    <h4>Solution 1: Posterior Sampling (Thompson Sampling)</h4>
+
+    <div class="algorithm">
+        <h4>Algorithm: Posterior Sampling for Exploration</h4>
+        <pre>
+Given: Task inference network q_φ(z|τ), policy π_θ(a|s,z)
+
+For each episode:
+  1. Compute posterior over tasks: q_φ(z | experience so far)
+
+  2. Sample a task hypothesis: z ~ q_φ(z | experience)
+
+  3. Act according to π_θ(a | s, z)
+     (Pretend z is the true task)
+
+  4. Collect experience, update belief
+
+Result: Naturally explores by testing different task hypotheses
+        </pre>
+    </div>
+
+    <div class="intuition">
+        <h4>Why Posterior Sampling Works</h4>
+        <p>If you're uncertain about the task, you sample different hypotheses and act accordingly. This leads to exploration that:</p>
+        <ul>
+            <li>Visits states that distinguish between tasks</li>
+            <li>Naturally reduces to exploitation as uncertainty decreases</li>
+        </ul>
+        <p><strong>Limitation:</strong> Explores by "trying each task" - inefficient if tasks are expensive to test (e.g., long hallways) but there's a cheaper way to get information (e.g., reading a sign).</p>
+    </div>
+
+    <h4>Solution 2: Intrinsic Motivation / Information Gain</h4>
+
+    <p>Add auxiliary rewards for:</p>
+    <ul>
+        <li><strong>Visiting novel states:</strong> Encourage broad exploration</li>
+        <li><strong>Reducing task uncertainty:</strong> Seek information about which task you're in</li>
+        <li><strong>Improving task models:</strong> Visit states that improve your dynamics/reward model</li>
+    </ul>
+
+    <p>These approaches can learn to "read the sign" because it reduces uncertainty, even without immediate reward.</p>
+
+    <h2>7. Applications of Meta-RL</h2>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Domain</th>
+            <th>Task Distribution</th>
+            <th>Adaptation Signal</th>
+        </tr>
+        <tr>
+            <td>Robotics</td>
+            <td>Different terrains, slopes, friction</td>
+            <td>Proprioceptive feedback</td>
+        </tr>
+        <tr>
+            <td>Manipulation</td>
+            <td>Different objects, goals</td>
+            <td>Visual + tactile feedback</td>
+        </tr>
+        <tr>
+            <td>Dialogue</td>
+            <td>Different user preferences</td>
+            <td>User responses</td>
+        </tr>
+        <tr>
+            <td>Games</td>
+            <td>Different levels, opponents</td>
+            <td>Gameplay outcomes</td>
+        </tr>
+        <tr>
+            <td>LLM Reasoning</td>
+            <td>Different problem types</td>
+            <td>Verification signals</td>
+        </tr>
+    </table>
+
+    <h2>8. Summary: The Meta-RL Landscape</h2>
+
+    <div class="math-block">
+        <pre>
+┌─────────────────────────────────────────────────────────────┐
+│                    Meta-RL Framework                        │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  Meta-Training:                                             │
+│  ┌─────────────────────────────────────────────────────────┐│
+│  │ For many tasks T_i ~ p(T):                              ││
+│  │   - Roll out policy with memory for N episodes          ││
+│  │   - Memory persists across episodes within task         ││
+│  │   - Update policy to maximize return across all tasks   ││
+│  └─────────────────────────────────────────────────────────┘│
+│                                                             │
+│  Meta-Testing:                                              │
+│  ┌─────────────────────────────────────────────────────────┐│
+│  │ Given new task T_test:                                  ││
+│  │   - Roll out same policy with fresh memory              ││
+│  │   - Early episodes: EXPLORE (gather task information)   ││
+│  │   - Later episodes: EXPLOIT (use information for reward)││
+│  └─────────────────────────────────────────────────────────┘│
+│                                                             │
+│  Key Insight: Exploration-exploitation is learned, not     │
+│               hand-designed!                                │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+        </pre>
+    </div>
+
+    <hr>
+
+    <h2>Homework Problems</h2>
+
+    <div class="homework">
+        <h4>Problem 1: Meta-RL Problem Formulation</h4>
+        <p>Consider a robot that must navigate to goal locations in different rooms. Each room has the goal in a different corner.</p>
+        <p>(a) Define the task distribution \(p(\mathcal{T})\) formally.</p>
+        <p>(b) What information must the agent infer from experience?</p>
+        <p>(c) Write out the Meta-RL objective that the policy should optimize.</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) <strong>Task distribution:</strong></p>
+            <ul>
+                <li>State space: \(\mathcal{S} = \mathbb{R}^2\) (robot position)</li>
+                <li>Action space: \(\mathcal{A} = \{\text{up, down, left, right}\}\)</li>
+                <li>Dynamics: Same for all tasks (deterministic grid movement)</li>
+                <li>Task variable: \(z \in \{\text{NE, NW, SE, SW}\}\) (goal corner)</li>
+                <li>Reward: \(r(s, z) = \mathbf{1}[s \in \text{corner}_z]\)</li>
+                <li>Distribution: \(p(z) = \text{Uniform}(\{\text{NE, NW, SE, SW}\})\)</li>
+            </ul>
+
+            <p>(b) <strong>Information to infer:</strong></p>
+            <ul>
+                <li>Which corner contains the goal (\(z\))</li>
+                <li>This is inferred by exploring corners until reward is found</li>
+                <li>Alternatively: any visual cues that indicate goal location</li>
+            </ul>
+
+            <p>(c) <strong>Meta-RL objective:</strong></p>
+            $$J(\theta) = \mathbb{E}_{\mathcal{T} \sim p(\mathcal{T})} \left[ \mathbb{E}_{\pi_\theta} \left[ \sum_{n=1}^{N} \sum_{t=1}^{H} \gamma^t r_t^{(n)} \right] \right]$$
+            <p>where \(n\) indexes episodes within a task and the policy \(\pi_\theta\) has memory across episodes.</p>
+        </div>
+    </div>
+
+    <div class="homework">
+        <h4>Problem 2: Memory Architecture Analysis</h4>
+        <p>A Meta-RL agent uses an LSTM with hidden state \(h_t \in \mathbb{R}^{256}\). It receives states \(s_t \in \mathbb{R}^{10}\), rewards \(r_t \in \mathbb{R}\), and outputs actions \(a_t \in \mathbb{R}^4\).</p>
+        <p>(a) How many episodes can this agent "remember" effectively? What limits this?</p>
+        <p>(b) Would a Transformer be better or worse for long adaptation horizons? Why?</p>
+        <p>(c) Design an input encoding scheme that helps the LSTM distinguish between different episodes.</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) <strong>Memory capacity:</strong></p>
+            <ul>
+                <li>LSTM hidden state is fixed at 256 dimensions regardless of history length</li>
+                <li>This creates a "bottleneck" - only ~256 bits of information can be retained</li>
+                <li>Practical limit: LSTMs struggle beyond ~100-200 timesteps due to gradient vanishing</li>
+                <li>For N=5 episodes of H=100 steps, that's 500 timesteps - likely too long</li>
+            </ul>
+
+            <p>(b) <strong>Transformer comparison:</strong></p>
+            <ul>
+                <li><strong>Better:</strong> Transformers can attend directly to any past timestep, no information bottleneck</li>
+                <li><strong>Better:</strong> No vanishing gradient through time - gradients flow directly via attention</li>
+                <li><strong>Worse:</strong> Memory grows quadratically with sequence length \(O(T^2)\)</li>
+                <li><strong>Worse:</strong> Slower training per step for very long sequences</li>
+            </ul>
+            <p>For long adaptation horizons (many episodes), Transformers generally outperform LSTMs.</p>
+
+            <p>(c) <strong>Episode-aware encoding:</strong></p>
+            <pre>
+Input at timestep t:
+- State: s_t ∈ R^10
+- Reward: r_t ∈ R
+- Timestep encoding: sin/cos positional encoding for t
+- Episode index: one-hot or learned embedding for episode n
+- Episode boundary flag: 1 if first timestep of episode, else 0
+- Done flag: 1 if episode just ended, else 0
+
+Concatenate: [s_t, r_t, pos_enc(t), episode_emb(n), boundary, done]
+            </pre>
+        </div>
+    </div>
+
+    <div class="homework">
+        <h4>Problem 3: Exploration Challenge</h4>
+        <p>A Meta-RL agent is trained on corridor navigation with 4 hallways. At meta-test time:</p>
+        <ul>
+            <li>Episode 1: Agent explores randomly, finds no goal, ends with 0 reward</li>
+            <li>Episode 2: Agent explores randomly again, finds goal in hallway 3, gets reward 1</li>
+        </ul>
+        <p>(a) Is this trajectory useful for learning? Why or why not?</p>
+        <p>(b) What trajectory would be ideal for learning the exploration-exploitation trade-off?</p>
+        <p>(c) How does the coupling problem affect sample efficiency during meta-training?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) <strong>Usefulness of this trajectory:</strong></p>
+            <p><strong>Partially useful:</strong></p>
+            <ul>
+                <li>Episode 2 getting reward provides <em>some</em> signal</li>
+                <li>The agent can learn that hallway 3 had the goal</li>
+            </ul>
+            <p><strong>Not ideal:</strong></p>
+            <ul>
+                <li>Episode 1 exploration was random, not strategic</li>
+                <li>No clear connection between Episode 1 information and Episode 2 behavior</li>
+                <li>The agent got lucky in Episode 2 - this doesn't teach deliberate exploration</li>
+            </ul>
+
+            <p>(b) <strong>Ideal trajectory for learning:</strong></p>
+            <ol>
+                <li><strong>Episode 1:</strong> Systematically explore - check hallway 1 (no goal), check hallway 2 (no goal), find goal in hallway 3, return to start</li>
+                <li><strong>Episode 2:</strong> Go directly to hallway 3 based on Episode 1 information</li>
+            </ol>
+            <p>This shows clear information gathering in Episode 1 being used for exploitation in Episode 2.</p>
+
+            <p>(c) <strong>Coupling problem and sample efficiency:</strong></p>
+            <ul>
+                <li>To get useful learning signal, both exploration AND exploitation must succeed</li>
+                <li>Probability of good trajectory ≈ P(good exploration) × P(good exploitation)</li>
+                <li>If each has 10% chance: P(useful trajectory) ≈ 1%</li>
+                <li>This means ~100x more trajectories needed to learn</li>
+                <li>The coupling makes meta-training extremely sample inefficient for hard exploration problems</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="homework">
+        <h4>Problem 4: Posterior Sampling Analysis</h4>
+        <p>An agent maintains a belief \(p(z | \tau)\) over 3 possible tasks. After observing some experience:</p>
+        $$p(z | \tau) = [0.6, 0.3, 0.1] \text{ for tasks } [z_1, z_2, z_3]$$
+        <p>The policies for each task lead to expected returns: \([R_1 = 5, R_2 = 10, R_3 = 2]\).</p>
+        <p>(a) What action would a greedy policy take (act as if most likely task is true)?</p>
+        <p>(b) What is the expected behavior under posterior sampling?</p>
+        <p>(c) Why might posterior sampling lead to better exploration?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) <strong>Greedy policy:</strong></p>
+            <ul>
+                <li>Most likely task: \(z_1\) with probability 0.6</li>
+                <li>Greedy action: Act according to \(\pi_{z_1}\)</li>
+                <li>Expected return: \(R_1 = 5\)</li>
+            </ul>
+
+            <p>(b) <strong>Posterior sampling behavior:</strong></p>
+            <ul>
+                <li>Sample \(z \sim p(z|\tau)\)</li>
+                <li>60% of time: act as \(z_1\), get \(R_1 = 5\)</li>
+                <li>30% of time: act as \(z_2\), get \(R_2 = 10\)</li>
+                <li>10% of time: act as \(z_3\), get \(R_3 = 2\)</li>
+            </ul>
+            <p>But more importantly, acting as \(z_2\) or \(z_3\) generates <em>different experience</em> that can update the belief!</p>
+
+            <p>(c) <strong>Why posterior sampling helps exploration:</strong></p>
+            <ul>
+                <li><strong>Natural exploration:</strong> Sometimes acts as if less likely tasks are true, visiting states that would distinguish them</li>
+                <li><strong>Principled:</strong> Exploration probability matches uncertainty - more exploration when uncertain</li>
+                <li><strong>Self-correcting:</strong> If \(z_2\) is actually correct, acting as \(z_2\) 30% of the time will gather evidence, increasing \(p(z_2|\tau)\)</li>
+                <li><strong>No separate exploration phase:</strong> Exploration and exploitation are unified</li>
+            </ul>
+            <p>If greedy always acts as \(z_1\), it might never discover that \(z_2\) (with higher reward) is actually the true task!</p>
+        </div>
+    </div>
+
+    <hr>
+
+    <h2>Key Exam Takeaways</h2>
+
+    <div class="key-takeaway">
+        <h4>Core Concepts to Remember</h4>
+        <ol>
+            <li><strong>Meta-RL</strong> trains agents to adapt quickly to new tasks using few examples</li>
+            <li><strong>Key difference from multi-task:</strong> Task identity is inferred from experience, not given</li>
+            <li><strong>Black-box Meta-RL:</strong> RNN/Transformer with memory across episodes, trained end-to-end</li>
+            <li><strong>Inputs include rewards:</strong> \(\pi(a | s, s_1, a_1, r_1, \ldots)\) uses rewards to infer task</li>
+            <li><strong>Memory spans episodes:</strong> Hidden state persists across episodes within a task</li>
+            <li><strong>POMDP view:</strong> Task \(z\) is hidden state that must be inferred</li>
+            <li><strong>Coupling problem:</strong> Learning exploration requires successful exploitation, and vice versa</li>
+            <li><strong>Posterior sampling:</strong> Sample task hypothesis, act accordingly - enables principled exploration</li>
+        </ol>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Critical Formulas</h4>
+        <p><strong>Meta-RL Objective:</strong></p>
+        $$J(\theta) = \sum_{i} \mathbb{E}_{\pi_\theta}\left[\sum_{n=1}^{N}\sum_{t=1}^{H} \gamma^t r_t^{(n)} \;\Big|\; \mathcal{T}_i\right]$$
+
+        <p><strong>Black-Box Policy:</strong></p>
+        $$a_t \sim \pi_\theta(a_t | s_t, \tau_{1:t-1}) \quad \text{where } \tau = (s, a, r, \ldots)$$
+
+        <p><strong>Task Inference (POMDP view):</strong></p>
+        $$p(z | \tau_{1:t}) \propto p(\tau_{1:t} | z) \cdot p(z)$$
+
+        <p><strong>Posterior Sampling:</strong></p>
+        $$z \sim p(z | \tau_{1:t}), \quad a \sim \pi(a | s, z)$$
+    </div>
+
+    <hr>
+
+    <h2>Interview Questions</h2>
+
+    <div class="interview">
+        <h4>Q1: What is meta-RL and how does it differ from multi-task RL?</h4>
+        <p><strong>Strong Answer:</strong> Meta-RL trains agents to quickly adapt to new tasks with few examples. The key differences from multi-task RL:</p>
+        <ul>
+            <li><strong>Multi-task:</strong> Task identifier \(z\) is given as input (prompt, one-hot, etc.)</li>
+            <li><strong>Meta-RL:</strong> Task must be <em>inferred</em> from experience collected in the environment</li>
+        </ul>
+        <p>In meta-RL, the "task identifier" is effectively the collected experience itself. The agent learns to:</p>
+        <ol>
+            <li>Explore efficiently to gather task-identifying information</li>
+            <li>Exploit that information to maximize reward</li>
+        </ol>
+        <p>This requires optimizing for adaptation during training, not just task performance.</p>
+    </div>
+
+    <div class="interview">
+        <h4>Q2: Explain the black-box approach to meta-RL.</h4>
+        <p><strong>Strong Answer:</strong> Black-box meta-RL uses a recurrent neural network (or Transformer) that takes all past experience as input:</p>
+        <p>$$a_t \sim \pi_\theta(a_t | s_t, s_1, a_1, r_1, \ldots, s_{t-1}, a_{t-1}, r_{t-1})$$</p>
+        <p><strong>Key features:</strong></p>
+        <ul>
+            <li><strong>Rewards as input:</strong> Unlike standard RL, the policy sees rewards, using them to infer the task</li>
+            <li><strong>Cross-episode memory:</strong> Hidden state persists across multiple episodes within a task</li>
+            <li><strong>End-to-end training:</strong> No hand-designed exploration - optimal strategy emerges from reward optimization</li>
+        </ul>
+        <p><strong>Why "black-box":</strong> The network is a general function approximator - no structure is imposed on how it should adapt. It's a "black box" that learns to learn.</p>
+    </div>
+
+    <div class="interview">
+        <h4>Q3: What is the coupling problem in meta-RL exploration?</h4>
+        <p><strong>Strong Answer:</strong> The coupling problem refers to the chicken-and-egg dependency between learning exploration and exploitation:</p>
+        <ul>
+            <li><strong>To learn good exploration:</strong> Need to see what happens when you exploit well (to get reward signal)</li>
+            <li><strong>To learn good exploitation:</strong> Need good exploration to gather useful information first</li>
+        </ul>
+        <p>You only get useful gradient signal when BOTH are successful in the same trajectory. If either fails, reward is 0 and you learn nothing.</p>
+        <p><strong>Consequence:</strong> The probability of a useful training trajectory is the product of P(good exploration) × P(good exploitation) - much lower than either alone.</p>
+        <p><strong>Solutions:</strong></p>
+        <ul>
+            <li>Posterior sampling (explore by testing task hypotheses)</li>
+            <li>Intrinsic motivation rewards for information gain</li>
+            <li>Curriculum learning (start with easy exploration)</li>
+        </ul>
+    </div>
+
+    <div class="interview">
+        <h4>Q4: How can meta-RL be viewed as a POMDP?</h4>
+        <p><strong>Strong Answer:</strong> Meta-RL can be formulated as a Partially Observable MDP where:</p>
+        <ul>
+            <li><strong>True state:</strong> \(s_{\text{true}} = (\bar{s}, z)\) where \(\bar{s}\) is observable state and \(z\) is task identity</li>
+            <li><strong>Observation:</strong> Only \(\bar{s}\) is observed; \(z\) is hidden</li>
+            <li><strong>Goal:</strong> Infer \(z\) from experience and act accordingly</li>
+        </ul>
+        <p>The recurrent policy's hidden state maintains a <em>belief distribution</em> over possible tasks. As experience accumulates, this belief narrows to the true task.</p>
+        <p>This view explains why memory is essential - the agent needs to maintain beliefs about the hidden task variable across timesteps.</p>
+    </div>
+
+    <div class="interview">
+        <h4>Q5: Compare posterior sampling to end-to-end meta-RL for exploration.</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>End-to-end:</strong></p>
+        <ul>
+            <li>+ Can learn optimal exploration-exploitation trade-off</li>
+            <li>+ No assumptions about task structure</li>
+            <li>- Suffers from coupling problem</li>
+            <li>- Very sample inefficient for hard exploration</li>
+        </ul>
+        <p><strong>Posterior Sampling:</strong></p>
+        <ul>
+            <li>+ Decouples exploration from exploitation</li>
+            <li>+ Principled: explores proportional to uncertainty</li>
+            <li>+ Easier to optimize</li>
+            <li>- Suboptimal when "information-seeking" actions exist (e.g., reading a sign)</li>
+            <li>- Only explores by testing task hypotheses, not by seeking auxiliary information</li>
+        </ul>
+        <p><strong>Best for:</strong></p>
+        <ul>
+            <li>Posterior sampling: When tasks differ in reward location, and you must visit locations to find reward</li>
+            <li>End-to-end: When there are clever shortcuts for information gathering</li>
+        </ul>
+    </div>
+
+    <div class="interview">
+        <h4>Q6: How is meta-RL relevant to LLM test-time compute?</h4>
+        <p><strong>Strong Answer:</strong> Recent work frames LLM reasoning as meta-RL:</p>
+        <ul>
+            <li><strong>Each problem is a task:</strong> Different math problems, coding challenges, etc.</li>
+            <li><strong>Test-time compute as episodes:</strong> "Thinking" tokens are like exploration steps</li>
+            <li><strong>Exploration:</strong> Trying different solution strategies</li>
+            <li><strong>Exploitation:</strong> Committing to the best strategy found</li>
+        </ul>
+        <p><strong>Meta-RL optimization:</strong> Train the model to use test-time compute efficiently - explore enough to find good strategies, but don't waste tokens on easy problems.</p>
+        <p>This connects to models like DeepSeek-R1 that adaptively allocate "thinking" based on problem difficulty.</p>
+    </div>
+
+    <div class="nav-links">
+        <a href="lecture_12_multi_task_rl.html">&larr; Previous: Multi-Task & Goal-Conditioned RL</a>
+        <a href="lecture_14_exploration.html">Next: Exploration &rarr;</a>
+    </div>
+
+</body>
+</html>

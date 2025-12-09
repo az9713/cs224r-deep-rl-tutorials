@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 12: Multi-Task & Goal-Conditioned RL | CS224R Deep RL</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1, h2, h3, h4 {
+            color: #2c3e50;
+            margin-top: 1.5em;
+        }
+        h1 {
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            border-bottom: 2px solid #e74c3c;
+            padding-bottom: 10px;
+            font-size: 1.7em;
+        }
+        h3 {
+            color: #8e44ad;
+            font-size: 1.4em;
+        }
+        .definition {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .definition h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .intuition {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .intuition h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .warning {
+            background: linear-gradient(135deg, #ff9a56 0%, #ff6b6b 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .warning h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .key-takeaway {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .key-takeaway h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .algorithm {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+        }
+        .algorithm h4 {
+            color: #3498db;
+            margin-top: 0;
+        }
+        .example {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .example h4 {
+            color: #fff;
+            margin-top: 0;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background: #3498db;
+            color: white;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .math-block {
+            background: white;
+            padding: 20px;
+            border-left: 4px solid #9b59b6;
+            margin: 20px 0;
+            overflow-x: auto;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .homework {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            color: #333;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .homework h4 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        .solution {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 10px;
+            border-left: 4px solid #27ae60;
+        }
+        .interview {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            color: #333;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .interview h4 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        code {
+            background: #e8e8e8;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            padding: 10px 0;
+            border-top: 1px solid #ddd;
+            border-bottom: 1px solid #ddd;
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+        .highlight {
+            background: #ffffcc;
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Lecture 12: Multi-Task & Goal-Conditioned Reinforcement Learning</h1>
+
+    <div class="nav-links">
+        <a href="lecture_11_model_based_rl.html">&larr; Previous: Model-Based RL</a>
+        <a href="lecture_13_meta_rl.html">Next: Meta-RL &rarr;</a>
+    </div>
+
+    <h2>1. Introduction: From Specialist to Generalist</h2>
+
+    <p>So far in this course, we've trained policies to do <strong>one task</strong> at a time. But real-world AI systems need to be <strong>generalists</strong> - capable of many different skills with a single model.</p>
+
+    <div class="definition">
+        <h4>Definition: Multi-Task RL</h4>
+        <p><strong>Multi-Task Reinforcement Learning</strong> trains a single policy \(\pi_\theta(a | s, z)\) that can perform multiple tasks, where \(z\) is a <strong>task identifier</strong> that specifies which task to perform.</p>
+        <p>Each task \(\mathcal{T}_i\) is an MDP with potentially different:</p>
+        <ul>
+            <li>Reward functions \(r_i(s, a)\)</li>
+            <li>Dynamics \(p_i(s' | s, a)\)</li>
+            <li>State spaces \(\mathcal{S}_i\)</li>
+            <li>Action spaces \(\mathcal{A}_i\)</li>
+            <li>Initial state distributions \(p_i(s_1)\)</li>
+        </ul>
+    </div>
+
+    <h3>1.1 Why Multi-Task RL?</h3>
+
+    <div class="intuition">
+        <h4>The Case for Generalism</h4>
+        <p><strong>Data Efficiency:</strong> Tasks share structure! Learning to walk forward helps you learn to walk backward. Learning one website helps you learn others. Data complexity is <em>amortized</em> across tasks.</p>
+        <p><strong>Empirical Finding:</strong> Generalist ML systems are often more reliable and performant than specialists. This has been consistently observed in recent AI systems (GPT, foundation models, etc.).</p>
+    </div>
+
+    <h3>1.2 Examples of Multi-Task Domains</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Domain</th>
+            <th>Tasks</th>
+            <th>What Varies?</th>
+        </tr>
+        <tr>
+            <td>LLM Assistant</td>
+            <td>Travel booking, shopping, coding</td>
+            <td>Reward (task success), dynamics (different websites)</td>
+        </tr>
+        <tr>
+            <td>Legged Robot</td>
+            <td>Walk, run, dance, crouch</td>
+            <td>Reward (different locomotion goals)</td>
+        </tr>
+        <tr>
+            <td>Mobile Manipulator</td>
+            <td>Hang towel, unload dishwasher, wipe spill</td>
+            <td>Reward, initial states</td>
+        </tr>
+        <tr>
+            <td>Recommendation System</td>
+            <td>Personalize for different users</td>
+            <td>Reward (user preferences), dynamics (user behavior)</td>
+        </tr>
+        <tr>
+            <td>Character Animation</td>
+            <td>Backflip, run, cartwheel</td>
+            <td>Reward (different maneuvers)</td>
+        </tr>
+        <tr>
+            <td>Multi-Robot Control</td>
+            <td>Control different robot arms</td>
+            <td>State space, action space, dynamics</td>
+        </tr>
+    </table>
+
+    <h2>2. Formalizing Multi-Task RL</h2>
+
+    <h3>2.1 Task as an MDP</h3>
+
+    <div class="math-block">
+        <p><strong>A Task is an MDP:</strong></p>
+        $$\mathcal{T}_i = \{\mathcal{S}_i, \mathcal{A}_i, p_i(s_1), p_i(s' | s, a), r_i(s, a)\}$$
+    </div>
+
+    <p>Note that this definition is broader than the semantic meaning of "task":</p>
+    <ul>
+        <li>"Walk forward on grass" vs "walk forward on pavement" = different tasks (same reward, different dynamics)</li>
+        <li>"Recommend music to user A" vs "user B" = different tasks (different preferences)</li>
+    </ul>
+
+    <h3>2.2 Task Identifiers</h3>
+
+    <p>To tell the policy which task to perform, we need a <strong>task identifier</strong> \(z_i\):</p>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Identifier Type</th>
+            <th>Example</th>
+            <th>Pros</th>
+            <th>Cons</th>
+        </tr>
+        <tr>
+            <td>One-hot Index</td>
+            <td>\([0, 1, 0, 0]\) for task 2</td>
+            <td>Simple, discrete tasks</td>
+            <td>No generalization to new tasks</td>
+        </tr>
+        <tr>
+            <td>Language Description</td>
+            <td>"Pick up the red cube"</td>
+            <td>Natural, compositional</td>
+            <td>Requires language understanding</td>
+        </tr>
+        <tr>
+            <td>Goal State</td>
+            <td>\(s_g = [x=5, y=3]\)</td>
+            <td>Direct specification</td>
+            <td>Only works for goal-reaching</td>
+        </tr>
+        <tr>
+            <td>Video Demonstration</td>
+            <td>Video of a human doing the task</td>
+            <td>Shows how to do it</td>
+            <td>Requires video encoder</td>
+        </tr>
+        <tr>
+            <td>Examples/Context</td>
+            <td>Few examples of (state, action)</td>
+            <td>In-context learning</td>
+            <td>More complex input</td>
+        </tr>
+    </table>
+
+    <h3>2.3 The Unified MDP View</h3>
+
+    <p>We can view multi-task RL as a <strong>single MDP</strong> with an augmented state space:</p>
+
+    <div class="math-block">
+        <p><strong>Augmented State:</strong></p>
+        $$s = (\bar{s}, z_i)$$
+        <p>where \(\bar{s}\) is the original state and \(z_i\) is the task identifier.</p>
+
+        <p><strong>Unified Reward:</strong></p>
+        $$r(s, a) = r(\bar{s}, z_i, a) = r_i(\bar{s}, a)$$
+
+        <p><strong>Unified Dynamics:</strong></p>
+        $$p(s' | s, a) = p(\bar{s}', z_i | \bar{s}, z_i, a) = p_i(\bar{s}' | \bar{s}, a) \cdot \mathbf{1}[z' = z]$$
+        <p>(Task identifier stays constant within an episode)</p>
+    </div>
+
+    <div class="intuition">
+        <h4>Why This View Matters</h4>
+        <p>Once you've constructed this unified MDP, you can apply <strong>any standard RL algorithm</strong>! The policy just needs to take \(z\) as additional input:</p>
+        $$\pi_\theta(a | s) \rightarrow \pi_\theta(a | \bar{s}, z)$$
+        <p>Q-functions similarly become:</p>
+        $$Q_\phi(\bar{s}, a) \rightarrow Q_\phi(\bar{s}, a, z)$$
+    </div>
+
+    <h2>3. Multi-Task Imitation Learning</h2>
+
+    <h3>3.1 Basic Formulation</h3>
+
+    <p>Given expert demonstrations for each task:</p>
+
+    <div class="math-block">
+        $$\mathcal{D} = \{\mathcal{D}_1, \mathcal{D}_2, \ldots, \mathcal{D}_N\}$$
+        <p>where \(\mathcal{D}_i = \{(\tau_1^i, z_i), (\tau_2^i, z_i), \ldots\}\) contains trajectories for task \(i\).</p>
+    </div>
+
+    <p>The multi-task behavior cloning objective is simply:</p>
+
+    <div class="math-block">
+        <p><strong>Multi-Task BC Objective:</strong></p>
+        $$\mathcal{L}(\theta) = \sum_{i=1}^{N} \mathcal{L}_i(\theta) = \sum_{i=1}^{N} \mathbb{E}_{(s, a) \sim \mathcal{D}_i} \left[ -\log \pi_\theta(a | s, z_i) \right]$$
+    </div>
+
+    <h3>3.2 Stratified Sampling</h3>
+
+    <div class="warning">
+        <h4>Variance Problem</h4>
+        <p>If tasks are very different (e.g., "move forward" vs "lie down"), randomly sampling minibatches can cause high gradient variance. One batch might be mostly "forward" data, the next mostly "lie down" - pulling the policy in opposite directions.</p>
+    </div>
+
+    <p><strong>Solution: Stratified Sampling</strong></p>
+
+    <div class="algorithm">
+        <h4>Algorithm: Stratified Batch Construction</h4>
+        <pre>
+For each minibatch of size B with N tasks:
+
+1. Sample B/N examples from each task's replay buffer
+2. Combine into single minibatch
+3. Shuffle (optional)
+
+Result: Each minibatch has balanced representation of all tasks
+        </pre>
+    </div>
+
+    <p>Additional tips:</p>
+    <ul>
+        <li><strong>Per-task normalization:</strong> Ensure states and actions have similar scales across tasks</li>
+        <li><strong>Task weighting:</strong> Optionally weight tasks by importance or difficulty</li>
+    </ul>
+
+    <h3>3.3 Architecture Considerations</h3>
+
+    <p>Multi-task policies often need to process multimodal inputs (images + language + proprioception). Modern architectures typically use transformers:</p>
+
+    <div class="example">
+        <h4>Modern Multi-Task Policy Architecture</h4>
+        <ol>
+            <li><strong>Image Encoder:</strong> Vision transformer or CNN to process visual observations</li>
+            <li><strong>Language Encoder:</strong> Pretrained LLM encoder for task descriptions</li>
+            <li><strong>Fusion:</strong> Project both to common embedding space, concatenate or cross-attend</li>
+            <li><strong>Action Head:</strong> Predict actions from fused representation</li>
+        </ol>
+        <p>Example (OpenVLA): Visual observations tokenized and passed alongside language task description into a vision-language model, which outputs actions.</p>
+    </div>
+
+    <h2>4. Multi-Task Reinforcement Learning</h2>
+
+    <h3>4.1 Extending RL to Multiple Tasks</h3>
+
+    <p>Multi-task RL is analogous to multi-task IL:</p>
+
+    <div class="math-block">
+        <p><strong>Task-Conditioned Policy:</strong></p>
+        $$\pi_\theta(a | \bar{s}) \rightarrow \pi_\theta(a | \bar{s}, z)$$
+
+        <p><strong>Task-Conditioned Q-Function:</strong></p>
+        $$Q_\phi(\bar{s}, a) \rightarrow Q_\phi(\bar{s}, a, z)$$
+
+        <p><strong>Task-Conditioned Value Function:</strong></p>
+        $$V_\psi(\bar{s}) \rightarrow V_\psi(\bar{s}, z)$$
+    </div>
+
+    <h3>4.2 Per-Task Replay Buffers</h3>
+
+    <p>With discrete tasks, it's often useful to maintain separate replay buffers:</p>
+
+    <div class="algorithm">
+        <h4>Multi-Task Off-Policy RL</h4>
+        <pre>
+Initialize: Policy π_θ, Q-function Q_φ, replay buffers D_1, ..., D_N
+
+For each iteration:
+  1. Sample task i uniformly (or according to curriculum)
+
+  2. Collect data: Roll out π_θ(a | s, z_i), add to D_i
+
+  3. Stratified sampling: Sample batch from each D_i
+
+  4. Update Q_φ with Bellman targets (using task-specific rewards)
+
+  5. Update π_θ to maximize Q_φ
+        </pre>
+    </div>
+
+    <h3>4.3 The Data Sharing Question</h3>
+
+    <div class="intuition">
+        <h4>Can We Share Data Across Tasks?</h4>
+        <p>If you collect data while attempting task 1, that same experience might be useful for learning task 2!</p>
+        <p><strong>Example (Hockey):</strong> You're trying to shoot a goal but accidentally make a great pass. That experience is "failure" data for shooting but "success" data for passing!</p>
+    </div>
+
+    <h2>5. Hindsight Relabeling</h2>
+
+    <h3>5.1 The Core Idea</h3>
+
+    <div class="definition">
+        <h4>Definition: Hindsight Relabeling</h4>
+        <p><strong>Hindsight relabeling</strong> takes experience collected for one task and relabels it as if it were collected for a different task. The key insight: what was failure for one task might be success for another!</p>
+    </div>
+
+    <div class="example">
+        <h4>Hockey Example</h4>
+        <p>You attempt to shoot a goal (task 1) but the puck goes to a teammate instead.</p>
+        <ul>
+            <li><strong>Original label:</strong> Task = "shoot goal", Reward = 0 (failed)</li>
+            <li><strong>Relabeled:</strong> Task = "pass to teammate", Reward = 1 (success!)</li>
+        </ul>
+        <p>The same trajectory becomes positive training signal for a different task.</p>
+    </div>
+
+    <h3>5.2 General Hindsight Relabeling Algorithm</h3>
+
+    <div class="algorithm">
+        <h4>Algorithm: Multi-Task RL with Hindsight Relabeling</h4>
+        <pre>
+Initialize: Policy π_θ, Q-function Q_φ, replay buffer D
+
+For each iteration k:
+  1. Sample task i, get task identifier z_i
+
+  2. Collect trajectory τ = (s_1, a_1, r_1, ..., s_T) using π_θ(·|·, z_i)
+
+  3. Store original data: D ← D ∪ {(τ, z_i, r_1:T)}
+
+  4. Hindsight relabeling:
+     a. Select another task j (see relabeling strategies below)
+     b. Compute new rewards: r'_t = r_j(s_t, a_t)
+     c. Store relabeled data: D ← D ∪ {(τ, z_j, r'_1:T)}
+
+  5. Update π_θ and Q_φ using D
+        </pre>
+    </div>
+
+    <h3>5.3 Requirements for Hindsight Relabeling</h3>
+
+    <div class="warning">
+        <h4>When Can You Apply Relabeling?</h4>
+        <p>Hindsight relabeling requires specific conditions:</p>
+        <ol>
+            <li><strong>Same state/action space:</strong> Tasks must share \(\mathcal{S}\) and \(\mathcal{A}\)</li>
+            <li><strong>Same dynamics:</strong> \(p_i(s' | s, a) = p_j(s' | s, a)\) for all tasks</li>
+            <li><strong>Known reward function:</strong> Must be able to evaluate \(r_j(s, a)\)</li>
+            <li><strong>Off-policy algorithm:</strong> Relabeled data is off-policy!</li>
+            <li><strong>Similar initial state distributions:</strong> Helps data be relevant</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <h4>Why Dynamics Must Match</h4>
+        <p>When you relabel trajectory \(\tau\) from task \(i\) to task \(j\), you're claiming "this is what would happen under task \(j\)." If the dynamics differ, the transitions \((s, a, s')\) would be different - the relabeled data would be lying to the algorithm!</p>
+    </div>
+
+    <h3>5.4 Relabeling Strategies: Which Task to Relabel To?</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Strategy</th>
+            <th>Description</th>
+            <th>When to Use</th>
+        </tr>
+        <tr>
+            <td><strong>Random</strong></td>
+            <td>Uniformly sample task \(j \neq i\)</td>
+            <td>General purpose, no prior knowledge</td>
+        </tr>
+        <tr>
+            <td><strong>High Reward</strong></td>
+            <td>Choose \(j\) where trajectory gets high \(r_j\)</td>
+            <td>Focus on successful experiences</td>
+        </tr>
+        <tr>
+            <td><strong>Future State (HER)</strong></td>
+            <td>Use achieved state as goal (goal-conditioned)</td>
+            <td>Goal-reaching tasks</td>
+        </tr>
+        <tr>
+            <td><strong>All Tasks</strong></td>
+            <td>Relabel to all tasks, add all to buffer</td>
+            <td>Small number of tasks</td>
+        </tr>
+    </table>
+
+    <h2>6. Goal-Conditioned RL</h2>
+
+    <h3>6.1 Goals as Task Identifiers</h3>
+
+    <p>A particularly important special case: the task identifier is a <strong>goal state</strong> \(s_g\).</p>
+
+    <div class="definition">
+        <h4>Definition: Goal-Conditioned RL</h4>
+        <p>In <strong>Goal-Conditioned RL</strong>, the agent learns a policy \(\pi(a | s, s_g)\) that can reach any goal state \(s_g\). The reward is typically defined as:</p>
+        $$r(s, a, s_g) = -d(s, s_g)$$
+        <p>where \(d\) is a distance function (e.g., Euclidean, learned embedding distance, or sparse 0/1).</p>
+    </div>
+
+    <h3>6.2 Distance Functions</h3>
+
+    <div class="math-block">
+        <p><strong>Common Distance Functions:</strong></p>
+        <ul>
+            <li><strong>Euclidean:</strong> \(d(s, s_g) = \|s - s_g\|_2\)</li>
+            <li><strong>Sparse:</strong> \(d(s, s_g) = \begin{cases} 0 & \text{if } \|s - s_g\| < \epsilon \\ 1 & \text{otherwise} \end{cases}\)</li>
+            <li><strong>Learned:</strong> \(d(s, s_g) = \|f_\phi(s) - f_\phi(s_g)\|_2\) for encoder \(f_\phi\)</li>
+        </ul>
+    </div>
+
+    <h3>6.3 Hindsight Experience Replay (HER)</h3>
+
+    <p>HER is hindsight relabeling specifically for goal-conditioned RL:</p>
+
+    <div class="algorithm">
+        <h4>Algorithm: Hindsight Experience Replay (HER)</h4>
+        <pre>
+Given: Goal-conditioned policy π(a | s, s_g), replay buffer D
+
+For each iteration:
+  1. Sample goal s_g from goal distribution
+
+  2. Collect trajectory τ = (s_1, a_1, ..., s_T) trying to reach s_g
+     Likely FAILED to reach s_g (sparse reward problem!)
+
+  3. Store original experience:
+     For t = 1 to T:
+       r_t = -d(s_t, s_g)  (probably near 0 for sparse reward)
+       D ← D ∪ {(s_t, a_t, r_t, s_{t+1}, s_g)}
+
+  4. Hindsight relabeling with achieved state:
+     Let s_g' = s_T  (the state we actually reached)
+     For t = 1 to T:
+       r'_t = -d(s_t, s_g')  (high reward at end!)
+       D ← D ∪ {(s_t, a_t, r'_t, s_{t+1}, s_g')}
+
+  5. Update policy using D (e.g., DDPG, SAC, TD3)
+        </pre>
+    </div>
+
+    <div class="intuition">
+        <h4>Why HER is So Powerful</h4>
+        <p><strong>The Sparse Reward Problem:</strong> In goal-conditioned settings, you rarely reach the goal by accident. With sparse rewards, almost all trajectories have reward 0 - no learning signal!</p>
+        <p><strong>HER's Solution:</strong> Reframe every trajectory as successful! You didn't reach goal A, but you DID reach state B. So pretend B was your goal all along - now you have positive training signal.</p>
+        <p>Result: Transform 0% success rate into 100% "success" rate (for relabeled goals).</p>
+    </div>
+
+    <h3>6.4 Alternative Relabeling Strategies for HER</h3>
+
+    <p>Instead of just using the final state \(s_T\), other strategies include:</p>
+
+    <div class="math-block">
+        <p><strong>HER Relabeling Strategies:</strong></p>
+        <ul>
+            <li><strong>Final:</strong> \(s_g' = s_T\) (most common)</li>
+            <li><strong>Future:</strong> \(s_g' = s_{t+k}\) for random \(k > 0\) (sample from future states)</li>
+            <li><strong>Episode:</strong> \(s_g' = s_j\) for random \(j \in [1, T]\) (any state in episode)</li>
+            <li><strong>Random:</strong> \(s_g'\) sampled from replay buffer (any achieved state)</li>
+        </ul>
+    </div>
+
+    <h2>7. Practical Considerations</h2>
+
+    <h3>7.1 Weight Sharing vs Separate Policies</h3>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Approach</th>
+            <th>Pros</th>
+            <th>Cons</th>
+        </tr>
+        <tr>
+            <td><strong>Single Multi-Task Policy</strong></td>
+            <td>Shared learning, data efficient, single model to store/deploy</td>
+            <td>Optimization challenges (task interference), capacity limits</td>
+        </tr>
+        <tr>
+            <td><strong>Separate Policy Per Task</strong></td>
+            <td>No interference, can specialize</td>
+            <td>No transfer, N× parameters, slow task switching</td>
+        </tr>
+        <tr>
+            <td><strong>Shared Base + Task Heads</strong></td>
+            <td>Balance of both</td>
+            <td>Design complexity</td>
+        </tr>
+    </table>
+
+    <h3>7.2 Task Interference</h3>
+
+    <div class="warning">
+        <h4>The Task Interference Problem</h4>
+        <p>When optimizing for multiple tasks simultaneously, gradients can conflict:</p>
+        <ul>
+            <li>Task A wants to increase weights</li>
+            <li>Task B wants to decrease same weights</li>
+            <li>Result: Poor optimization, slow learning</li>
+        </ul>
+        <p><strong>Mitigations:</strong></p>
+        <ul>
+            <li>Larger models (more capacity)</li>
+            <li>Gradient surgery (project conflicting gradients)</li>
+            <li>Task-specific modules (adapters, LoRA)</li>
+            <li>Careful task weighting</li>
+        </ul>
+    </div>
+
+    <h3>7.3 Hierarchy for Complex Tasks</h3>
+
+    <p>For very high-level tasks like "clean the kitchen," a single flat policy struggles. Hierarchy helps:</p>
+
+    <ul>
+        <li><strong>High-level policy:</strong> Outputs subgoals or subtask identifiers</li>
+        <li><strong>Low-level policy:</strong> Achieves subgoals</li>
+    </ul>
+
+    <p>This will be covered in detail in Lecture 15 (Hierarchical RL).</p>
+
+    <h2>8. Summary: The Multi-Task RL Landscape</h2>
+
+    <div class="math-block">
+        <pre>
+┌─────────────────────────────────────────────────────────────┐
+│              Multi-Task RL Framework                        │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  Task Identifier z_i:                                       │
+│  • One-hot index    • Language string                       │
+│  • Goal state s_g   • Video demo                            │
+│                                                             │
+│  ┌─────────────┐     ┌─────────────────────────────────────┐│
+│  │   Policy    │────▶│ π_θ(a | s̄, z_i)                     ││
+│  └─────────────┘     └─────────────────────────────────────┘│
+│                                                             │
+│  ┌─────────────┐     ┌─────────────────────────────────────┐│
+│  │ Q-Function  │────▶│ Q_φ(s̄, a, z_i)                      ││
+│  └─────────────┘     └─────────────────────────────────────┘│
+│                                                             │
+│  Data Sharing via Hindsight Relabeling:                     │
+│  • Requires: Same dynamics, known reward, off-policy algo   │
+│  • HER: Relabel goals with achieved states                  │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+        </pre>
+    </div>
+
+    <hr>
+
+    <h2>Homework Problems</h2>
+
+    <div class="homework">
+        <h4>Problem 1: Multi-Task MDP Construction</h4>
+        <p>Consider two tasks:</p>
+        <ul>
+            <li>Task 1: Navigate from position (0,0) to (5,5) in a 10×10 grid</li>
+            <li>Task 2: Navigate from position (0,0) to (5,0) in the same grid</li>
+        </ul>
+        <p>Both tasks have the same dynamics (deterministic 4-direction movement).</p>
+        <p>(a) Formally define the unified MDP with task identifier \(z\).</p>
+        <p>(b) Write out the reward function \(r(s, z)\) for sparse rewards (1 at goal, 0 elsewhere).</p>
+        <p>(c) Can we use hindsight relabeling between these tasks? Why or why not?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) <strong>Unified MDP:</strong></p>
+            <ul>
+                <li>State: \(s = ((x, y), z)\) where \((x,y) \in \{0,...,9\}^2\) and \(z \in \{1, 2\}\)</li>
+                <li>Actions: \(\mathcal{A} = \{\text{up, down, left, right}\}\)</li>
+                <li>Initial state: \(p(s_1) = ((0,0), z)\) where \(z\) sampled uniformly</li>
+                <li>Dynamics: \(p((x', y'), z' | (x, y), z, a) = \begin{cases} 1 & \text{if valid move, } z' = z \\ 0 & \text{otherwise} \end{cases}\)</li>
+            </ul>
+
+            <p>(b) <strong>Reward function:</strong></p>
+            $$r((x, y), z) = \begin{cases}
+            1 & \text{if } z = 1 \text{ and } (x, y) = (5, 5) \\
+            1 & \text{if } z = 2 \text{ and } (x, y) = (5, 0) \\
+            0 & \text{otherwise}
+            \end{cases}$$
+
+            <p>(c) <strong>Yes, we can use hindsight relabeling!</strong></p>
+            <ul>
+                <li>Same state space: Both tasks use the same 10×10 grid</li>
+                <li>Same action space: Both have 4 directional actions</li>
+                <li>Same dynamics: Movement is identical for both tasks</li>
+                <li>Known reward function: We can evaluate \(r(s, z)\) for any \(z\)</li>
+            </ul>
+            <p>If we collect a trajectory for task 1 that passes through (5, 0), we can relabel it as a success trajectory for task 2!</p>
+        </div>
+    </div>
+
+    <div class="homework">
+        <h4>Problem 2: HER Analysis</h4>
+        <p>A goal-conditioned robot manipulation task has state space \(s \in \mathbb{R}^6\) (end-effector pose) and goal space \(s_g \in \mathbb{R}^6\). The agent collects 1000 episodes, each of length T=50, achieving the commanded goal in only 10 episodes.</p>
+        <p>(a) Without HER, how many transitions have non-zero reward (sparse reward)?</p>
+        <p>(b) With HER (using "final" strategy), how many transitions now have non-zero reward?</p>
+        <p>(c) Explain why HER doesn't help for tasks where the reward depends on the <em>trajectory</em>, not just the final state.</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) <strong>Without HER:</strong></p>
+            <ul>
+                <li>Only 10 episodes succeed</li>
+                <li>Assuming reward is 1 only at the goal, only the final transition of each successful episode has reward</li>
+                <li>Non-zero reward transitions: <strong>10</strong></li>
+                <li>Total transitions: 1000 × 50 = 50,000</li>
+                <li>Ratio: 0.02% have useful signal</li>
+            </ul>
+
+            <p>(b) <strong>With HER (final strategy):</strong></p>
+            <ul>
+                <li>Each episode gets relabeled with \(s_g' = s_T\) (final state achieved)</li>
+                <li>For the relabeled goal, the final transition ALWAYS has reward 1 (we reached where we ended up)</li>
+                <li>Original 10 successful transitions still count</li>
+                <li>Plus 1000 relabeled episodes, each with a successful final transition</li>
+                <li>Non-zero reward transitions: <strong>10 + 1000 = 1010</strong></li>
+                <li>That's 100x more learning signal!</li>
+            </ul>
+
+            <p>(c) <strong>Why HER fails for trajectory-dependent rewards:</strong></p>
+            <p>HER relabels the goal \(s_g\) but keeps the trajectory unchanged. If the reward depends on HOW you got there (e.g., "reach goal with minimum energy" or "reach goal while avoiding obstacles"), then:</p>
+            <ul>
+                <li>A trajectory that reached state B by taking a bad path</li>
+                <li>When relabeled with goal B, would get high reward</li>
+                <li>But we're training the agent that this bad path is good!</li>
+            </ul>
+            <p>HER assumes \(r(s, s_g) = -d(s, s_g)\) - reward depends only on current state and goal, not path taken.</p>
+        </div>
+    </div>
+
+    <div class="homework">
+        <h4>Problem 3: Task Interference</h4>
+        <p>You're training a multi-task policy on two tasks with objectives \(\mathcal{L}_1(\theta)\) and \(\mathcal{L}_2(\theta)\). The gradients are:</p>
+        $$\nabla_\theta \mathcal{L}_1 = [1, 2, -1], \quad \nabla_\theta \mathcal{L}_2 = [-1, 1, 2]$$
+        <p>(a) What is the combined gradient \(\nabla_\theta(\mathcal{L}_1 + \mathcal{L}_2)\)?</p>
+        <p>(b) Compute the cosine similarity between the two gradients. Are they conflicting?</p>
+        <p>(c) Propose a modified update that reduces conflict (hint: project conflicting components).</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <p>(a) <strong>Combined gradient:</strong></p>
+            $$\nabla_\theta(\mathcal{L}_1 + \mathcal{L}_2) = [1-1, 2+1, -1+2] = [0, 3, 1]$$
+
+            <p>(b) <strong>Cosine similarity:</strong></p>
+            $$\cos(\theta) = \frac{g_1 \cdot g_2}{\|g_1\| \|g_2\|} = \frac{-1 + 2 - 2}{\sqrt{6} \cdot \sqrt{6}} = \frac{-1}{6} \approx -0.167$$
+            <p>Slightly negative cosine similarity indicates <strong>mild conflict</strong> - the gradients point in somewhat opposing directions.</p>
+
+            <p>(c) <strong>Gradient projection (PCGrad-style):</strong></p>
+            <p>When \(g_1 \cdot g_2 < 0\), project \(g_1\) to remove component conflicting with \(g_2\):</p>
+            $$g_1' = g_1 - \frac{g_1 \cdot g_2}{\|g_2\|^2} g_2 = [1, 2, -1] - \frac{-1}{6}[-1, 1, 2]$$
+            $$= [1-1/6, 2-1/6, -1-2/6] = [5/6, 11/6, -4/3]$$
+            <p>Similarly project \(g_2\). Then use \(g_1' + g_2'\) as the update direction. This reduces destructive interference.</p>
+        </div>
+    </div>
+
+    <div class="homework">
+        <h4>Problem 4: Hindsight Relabeling Implementation</h4>
+        <p>Implement the core hindsight relabeling function for goal-conditioned RL:</p>
+        <pre><code>
+def hindsight_relabel(trajectory, original_goal, strategy='final'):
+    """
+    Args:
+        trajectory: List of (state, action, reward, next_state) tuples
+        original_goal: The goal we were trying to reach
+        strategy: 'final', 'future', or 'episode'
+
+    Returns:
+        relabeled_transitions: List of (state, action, reward, next_state, goal) tuples
+    """
+    # Your implementation here
+    pass
+        </code></pre>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+            <pre><code>
+import numpy as np
+
+def hindsight_relabel(trajectory, original_goal, strategy='final'):
+    relabeled_transitions = []
+    T = len(trajectory)
+
+    # Get final state for 'final' strategy
+    final_state = trajectory[-1][3]  # next_state of last transition
+
+    for t, (state, action, _, next_state) in enumerate(trajectory):
+        # Select new goal based on strategy
+        if strategy == 'final':
+            new_goal = final_state
+        elif strategy == 'future':
+            # Random future state from this trajectory
+            future_idx = np.random.randint(t, T)
+            new_goal = trajectory[future_idx][3]  # next_state
+        elif strategy == 'episode':
+            # Any state from this trajectory
+            random_idx = np.random.randint(0, T)
+            new_goal = trajectory[random_idx][3]
+        else:
+            raise ValueError(f"Unknown strategy: {strategy}")
+
+        # Compute reward for new goal (sparse: 1 if reached, 0 otherwise)
+        dist = np.linalg.norm(next_state - new_goal)
+        new_reward = 1.0 if dist < 0.05 else 0.0  # epsilon threshold
+
+        relabeled_transitions.append((state, action, new_reward, next_state, new_goal))
+
+    return relabeled_transitions
+            </code></pre>
+        </div>
+    </div>
+
+    <hr>
+
+    <h2>Key Exam Takeaways</h2>
+
+    <div class="key-takeaway">
+        <h4>Core Concepts to Remember</h4>
+        <ol>
+            <li><strong>Multi-task RL</strong> trains one policy \(\pi(a | s, z)\) for many tasks, identified by \(z\)</li>
+            <li><strong>Task identifiers</strong> can be: one-hot indices, language descriptions, goal states, videos</li>
+            <li>Multi-task can be viewed as a <strong>single MDP</strong> with augmented state \(s = (\bar{s}, z)\)</li>
+            <li><strong>Stratified sampling</strong> reduces gradient variance by balancing tasks in each batch</li>
+            <li><strong>Hindsight relabeling</strong> reuses data from one task for another by relabeling rewards</li>
+            <li>Requirements: same dynamics, known reward function, off-policy algorithm</li>
+            <li><strong>HER</strong> relabels goals with achieved states, solving sparse reward problems</li>
+            <li>Generalist policies often <strong>outperform specialists</strong> through shared learning</li>
+        </ol>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Critical Formulas</h4>
+        <p><strong>Multi-Task Policy:</strong></p>
+        $$\pi_\theta(a | \bar{s}, z), \quad Q_\phi(\bar{s}, a, z)$$
+
+        <p><strong>Goal-Conditioned Reward:</strong></p>
+        $$r(s, s_g) = -d(s, s_g)$$
+
+        <p><strong>Multi-Task BC Loss:</strong></p>
+        $$\mathcal{L}(\theta) = \sum_{i=1}^{N} \mathbb{E}_{(s, a) \sim \mathcal{D}_i} \left[ -\log \pi_\theta(a | s, z_i) \right]$$
+
+        <p><strong>HER Relabeling:</strong></p>
+        $$\text{Original: } (s_t, a_t, r_t, s_{t+1}, s_g) \rightarrow \text{Relabeled: } (s_t, a_t, r'_t, s_{t+1}, s_T)$$
+        $$\text{where } r'_t = -d(s_t, s_T)$$
+    </div>
+
+    <hr>
+
+    <h2>Interview Questions</h2>
+
+    <div class="interview">
+        <h4>Q1: What is multi-task RL and why is it important?</h4>
+        <p><strong>Strong Answer:</strong> Multi-task RL trains a single policy conditioned on a task identifier \(\pi(a|s,z)\) to perform multiple different tasks. It's important because:</p>
+        <ol>
+            <li><strong>Data efficiency:</strong> Tasks share structure, so learning transfers across tasks</li>
+            <li><strong>Generalization:</strong> Generalist models often outperform specialists empirically</li>
+            <li><strong>Practical deployment:</strong> One model handles many scenarios (like a robot doing various household tasks)</li>
+        </ol>
+    </div>
+
+    <div class="interview">
+        <h4>Q2: Explain Hindsight Experience Replay (HER) and when to use it.</h4>
+        <p><strong>Strong Answer:</strong> HER addresses sparse reward problems in goal-conditioned RL. The key insight: even if you fail to reach goal A, you successfully reached some state B. Relabel the trajectory with B as the goal, and it becomes a successful demonstration.</p>
+        <p><strong>When to use:</strong></p>
+        <ul>
+            <li>Goal-conditioned tasks with sparse rewards</li>
+            <li>When the goal can be any state in the state space</li>
+            <li>Dynamics don't depend on the goal</li>
+        </ul>
+        <p><strong>When NOT to use:</strong></p>
+        <ul>
+            <li>Dense reward settings (not needed)</li>
+            <li>When rewards depend on trajectory, not just final state</li>
+            <li>Different dynamics for different goals</li>
+        </ul>
+    </div>
+
+    <div class="interview">
+        <h4>Q3: What are the requirements for hindsight relabeling to work correctly?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <ol>
+            <li><strong>Shared dynamics:</strong> \(p(s'|s,a)\) must be the same across tasks. Otherwise, relabeled transitions would have wrong dynamics.</li>
+            <li><strong>Known reward function:</strong> Must be able to compute \(r_j(s,a)\) for the new task.</li>
+            <li><strong>Same state/action spaces:</strong> Tasks must be representable in the same MDP structure.</li>
+            <li><strong>Off-policy algorithm:</strong> Relabeled data is off-policy (wasn't collected for task j), so the algorithm must handle this.</li>
+        </ol>
+    </div>
+
+    <div class="interview">
+        <h4>Q4: Compare training one multi-task policy vs separate policies per task.</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <table style="width:100%">
+            <tr>
+                <th>Multi-Task Policy</th>
+                <th>Separate Policies</th>
+            </tr>
+            <tr>
+                <td>Shared learning (positive transfer)</td>
+                <td>No transfer between tasks</td>
+            </tr>
+            <tr>
+                <td>Single model to maintain</td>
+                <td>N models to store/deploy</td>
+            </tr>
+            <tr>
+                <td>Risk of task interference</td>
+                <td>No interference (separate optimization)</td>
+            </tr>
+            <tr>
+                <td>Capacity limits (may need larger model)</td>
+                <td>Each model can specialize</td>
+            </tr>
+        </table>
+        <p>In practice, multi-task usually wins for related tasks with shared structure. Separate policies may work better for very different tasks or when capacity is limited.</p>
+    </div>
+
+    <div class="interview">
+        <h4>Q5: How would you handle multi-task RL when tasks have different state/action spaces?</h4>
+        <p><strong>Strong Answer:</strong> This is challenging but there are several approaches:</p>
+        <ol>
+            <li><strong>Padding:</strong> Pad smaller state/action spaces to match the largest one</li>
+            <li><strong>Task-specific encoders:</strong> Separate encoders map different inputs to common embedding space</li>
+            <li><strong>Modular networks:</strong> Shared core with task-specific input/output heads</li>
+            <li><strong>Language grounding:</strong> Describe states/actions in language, use language model as unifying interface</li>
+        </ol>
+        <p>Note: Hindsight relabeling across such tasks becomes complicated since transitions aren't directly comparable.</p>
+    </div>
+
+    <div class="interview">
+        <h4>Q6: What is the task interference problem and how do you mitigate it?</h4>
+        <p><strong>Strong Answer:</strong> Task interference occurs when optimizing for one task hurts performance on another. Gradients from different tasks can conflict, pulling model parameters in opposite directions.</p>
+        <p><strong>Mitigations:</strong></p>
+        <ul>
+            <li><strong>Larger models:</strong> More capacity to represent multiple tasks</li>
+            <li><strong>Gradient projection (PCGrad):</strong> Project conflicting gradient components away</li>
+            <li><strong>Task-specific modules:</strong> Adapters or LoRA for each task</li>
+            <li><strong>Curriculum learning:</strong> Focus on easier tasks first, gradually introduce harder ones</li>
+            <li><strong>Loss weighting:</strong> Balance task losses to prevent any single task from dominating</li>
+        </ul>
+    </div>
+
+    <div class="nav-links">
+        <a href="lecture_11_model_based_rl.html">&larr; Previous: Model-Based RL</a>
+        <a href="lecture_13_meta_rl.html">Next: Meta-RL &rarr;</a>
+    </div>
+
+</body>
+</html>

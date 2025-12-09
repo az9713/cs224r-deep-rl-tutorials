@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 4: Actor-Critic Methods - CS224R Deep Reinforcement Learning</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1 {
+            color: #8B0000;
+            border-bottom: 3px solid #8B0000;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            color: #2c3e50;
+            margin-top: 40px;
+            border-left: 4px solid #8B0000;
+            padding-left: 15px;
+        }
+        h3 {
+            color: #34495e;
+            margin-top: 30px;
+        }
+        h4 {
+            color: #555;
+            margin-top: 25px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 4px solid #f1c40f;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 4px solid #1abc9c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .algorithm-box {
+            background-color: #f4f6f9;
+            border: 2px solid #8B0000;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .algorithm-box h4 {
+            color: #8B0000;
+            margin-top: 0;
+        }
+        .example {
+            background-color: #fff;
+            border: 1px solid #ddd;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .derivation {
+            background-color: #f0f0f5;
+            border: 1px solid #9b59b6;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .derivation h4 {
+            color: #9b59b6;
+            margin-top: 0;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background-color: white;
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background-color: #8B0000;
+            color: white;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        code {
+            background-color: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .code-block {
+            background-color: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            margin: 15px 0;
+        }
+        .pros-cons {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .pros, .cons {
+            flex: 1;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        .pros {
+            background-color: #e8f8f5;
+            border: 1px solid #1abc9c;
+        }
+        .cons {
+            background-color: #fdedec;
+            border: 1px solid #e74c3c;
+        }
+        ul, ol {
+            margin: 10px 0;
+            padding-left: 25px;
+        }
+        li {
+            margin: 8px 0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .nav-links a {
+            color: #8B0000;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>Lecture 4: Actor-Critic Methods</h1>
+
+    <div class="nav-links">
+        <a href="lecture_03_policy_gradients.html">&larr; Previous: Policy Gradients</a>
+        <a href="lecture_05_off_policy_actor_critic.html">Next: Off-Policy Actor-Critic &rarr;</a>
+    </div>
+
+    <h2>1. Motivation: Limitations of Policy Gradients</h2>
+
+    <p>Recall the policy gradient with reward-to-go and baseline:</p>
+    \[
+    \nabla_\theta J(\theta) \approx \frac{1}{N} \sum_{i=1}^{N} \sum_{t=1}^{T} \nabla_\theta \log \pi_\theta(a_{i,t}|s_{i,t}) \cdot \left(\underbrace{\sum_{t'=t}^{T} r(s_{i,t'}, a_{i,t'})}_{\text{reward-to-go}} - \underbrace{b}_{\text{baseline}}\right)
+    \]
+
+    <h3>1.1 Problems with Vanilla Policy Gradients</h3>
+
+    <div class="example">
+        <strong>Example 1: Step Forward Then Fall</strong>
+        <p>A humanoid robot takes a small step forward, then falls backwards. The trajectory reward is negative.</p>
+        <p><strong>Problem:</strong> Policy gradient pushes down the likelihood of stepping forward, even though stepping forward was actually good!</p>
+    </div>
+
+    <div class="example">
+        <strong>Example 2: Partial Success with Sparse Rewards</strong>
+        <p>Robot folds only the sleeves of a jacket (reward = 0), another flattens but doesn't fold (reward = 0).</p>
+        <p><strong>Problem:</strong> These trajectories give zero gradient signal — we don't learn anything useful from them.</p>
+    </div>
+
+    <div class="warning">
+        <strong>Core Issue:</strong> Policy gradients use a single sample estimate of future rewards. This is high variance and doesn't efficiently use collected data.
+    </div>
+
+    <h3>1.2 The Solution: Learn What's Good and Bad</h3>
+
+    <p>If we could learn which actions are truly advantageous (independent of what happened later in that specific trajectory), we could make better use of our data.</p>
+
+    <div class="key-takeaway">
+        <strong>Key Idea:</strong> Instead of using the single-sample reward-to-go, use a learned estimate of how good a state-action pair really is.
+    </div>
+
+    <h2>2. Value Functions: The Core Objects</h2>
+
+    <h3>2.1 The Value Function \(V^\pi(s)\)</h3>
+
+    <div class="definition">
+        <strong>Value Function:</strong> The expected sum of future rewards starting from state \(s\) and following policy \(\pi\):
+        \[
+        V^\pi(s) = \mathbb{E}_{a_t \sim \pi, s_{t+1} \sim p}\left[\sum_{t'=t}^{T} r(s_{t'}, a_{t'}) \;\middle|\; s_t = s\right]
+        \]
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong> \(V^\pi(s)\) answers: "Starting from state \(s\), how much total reward do I expect if I follow policy \(\pi\)?" It's like asking "how good is my current position in a chess game?"
+    </div>
+
+    <h3>2.2 The Q-Function \(Q^\pi(s, a)\)</h3>
+
+    <div class="definition">
+        <strong>Q-Function (Action-Value Function):</strong> The expected sum of future rewards starting from state \(s\), taking action \(a\), then following policy \(\pi\):
+        \[
+        Q^\pi(s, a) = \mathbb{E}_{s_{t+1} \sim p, a_{t+1} \sim \pi, \ldots}\left[\sum_{t'=t}^{T} r(s_{t'}, a_{t'}) \;\middle|\; s_t = s, a_t = a\right]
+        \]
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong> \(Q^\pi(s, a)\) answers: "If I take action \(a\) in state \(s\), then follow my policy, how much reward do I expect?" The first action is specified, not sampled from \(\pi\).
+    </div>
+
+    <h3>2.3 The Advantage Function \(A^\pi(s, a)\)</h3>
+
+    <div class="definition">
+        <strong>Advantage Function:</strong> How much better is action \(a\) compared to the average action under policy \(\pi\):
+        \[
+        A^\pi(s, a) = Q^\pi(s, a) - V^\pi(s)
+        \]
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong> \(A^\pi(s, a)\) answers: "How much better (or worse) is taking action \(a\) compared to just following my current policy?" Positive advantage means the action is better than average.
+    </div>
+
+    <h3>2.4 Key Relationships</h3>
+
+    <p><strong>Relationship 1:</strong> Value as expected Q-value</p>
+    \[
+    V^\pi(s) = \mathbb{E}_{a \sim \pi(\cdot|s)}\left[Q^\pi(s, a)\right]
+    \]
+
+    <p><strong>Relationship 2:</strong> Q-value decomposition (Bellman equation)</p>
+    \[
+    Q^\pi(s_t, a_t) = r(s_t, a_t) + \mathbb{E}_{s_{t+1} \sim p}\left[V^\pi(s_{t+1})\right]
+    \]
+
+    <p><strong>Relationship 3:</strong> Advantage sums to zero in expectation</p>
+    \[
+    \mathbb{E}_{a \sim \pi(\cdot|s)}\left[A^\pi(s, a)\right] = 0
+    \]
+
+    <div class="example">
+        <strong>Example: Learning to Play Drums</strong>
+        <p>State: You don't know how to play drums. Reward = 1 if you can play in a month.</p>
+        <p>Policy: Always sit on the beach (π(beach|s) = 1)</p>
+        <p>Actions: \(a_1\) = beach, \(a_2\) = TV, \(a_3\) = practice drums</p>
+
+        <p><strong>Values under this policy:</strong></p>
+        <ul>
+            <li>\(V^\pi(s_t) = 0\) (sitting on beach forever → won't learn)</li>
+            <li>\(Q^\pi(s_t, a_1) = 0\) (beach, then follow policy → 0)</li>
+            <li>\(Q^\pi(s_t, a_2) = 0\) (TV, then follow policy → 0)</li>
+            <li>\(Q^\pi(s_t, a_3) \approx \epsilon\) (practice once, then beach → small chance)</li>
+            <li>\(A^\pi(s_t, a_1) = 0 - 0 = 0\)</li>
+            <li>\(A^\pi(s_t, a_2) = 0 - 0 = 0\)</li>
+            <li>\(A^\pi(s_t, a_3) = \epsilon - 0 = \epsilon > 0\) (positive advantage!)</li>
+        </ul>
+    </div>
+
+    <h2>3. Actor-Critic Policy Gradient</h2>
+
+    <h3>3.1 Using Advantage in the Policy Gradient</h3>
+
+    <p>Replace the sample-based reward-to-go with the advantage function:</p>
+
+    <div class="definition">
+        <strong>Actor-Critic Policy Gradient:</strong>
+        \[
+        \nabla_\theta J(\theta) \approx \frac{1}{N} \sum_{i=1}^{N} \sum_{t=1}^{T} \nabla_\theta \log \pi_\theta(a_{i,t}|s_{i,t}) \cdot A^\pi(s_{i,t}, a_{i,t})
+        \]
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition:</strong>
+        <ul>
+            <li>\(A^\pi > 0\): Action is better than average → increase likelihood</li>
+            <li>\(A^\pi < 0\): Action is worse than average → decrease likelihood</li>
+            <li>\(A^\pi = 0\): Action is exactly as good as average → no change</li>
+        </ul>
+        <p>Better estimates of \(A^\pi\) lead to less noisy gradients!</p>
+    </div>
+
+    <h3>3.2 Estimating Advantage from V</h3>
+
+    <p>We don't need to estimate both \(Q\) and \(V\) — we can derive everything from \(V\)!</p>
+
+    <div class="derivation">
+        <h4>Deriving Advantage from Value Function</h4>
+        <p>Start with the definitions:</p>
+        \[
+        A^\pi(s_t, a_t) = Q^\pi(s_t, a_t) - V^\pi(s_t)
+        \]
+
+        <p>Use the Q-value decomposition:</p>
+        \[
+        Q^\pi(s_t, a_t) = r(s_t, a_t) + \mathbb{E}_{s_{t+1}}[V^\pi(s_{t+1})]
+        \]
+
+        <p>Approximate the expectation with a single sample (the observed \(s_{t+1}\)):</p>
+        \[
+        Q^\pi(s_t, a_t) \approx r(s_t, a_t) + V^\pi(s_{t+1})
+        \]
+
+        <p>Therefore:</p>
+        \[
+        A^\pi(s_t, a_t) \approx r(s_t, a_t) + V^\pi(s_{t+1}) - V^\pi(s_t)
+        \]
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Key Insight:</strong> We only need to learn \(V^\pi\)! The advantage can be computed from the reward and consecutive value estimates.
+    </div>
+
+    <h2>4. Policy Evaluation: Estimating \(V^\pi\)</h2>
+
+    <p>Policy evaluation is the problem of estimating \(V^\pi(s)\) for a given policy \(\pi\).</p>
+
+    <h3>4.1 Method 1: Monte Carlo Estimation</h3>
+
+    <p>Use the actual observed sum of rewards as the target:</p>
+
+    <div class="algorithm-box">
+        <h4>Monte Carlo Value Estimation</h4>
+        <ol>
+            <li>Collect trajectories from policy \(\pi\)</li>
+            <li>For each \((s_{i,t})\) in the data, compute:
+            \[
+            y_{i,t} = \sum_{t'=t}^{T} r(s_{i,t'}, a_{i,t'})
+            \]
+            </li>
+            <li>Train value network \(\hat{V}_\phi\) with supervised learning:
+            \[
+            \min_\phi \sum_{i,t} \left(\hat{V}_\phi(s_{i,t}) - y_{i,t}\right)^2
+            \]
+            </li>
+        </ol>
+    </div>
+
+    <div class="pros-cons">
+        <div class="pros">
+            <h4>Advantages</h4>
+            <ul>
+                <li>Unbiased — uses true rewards</li>
+                <li>Simple to implement</li>
+            </ul>
+        </div>
+        <div class="cons">
+            <h4>Disadvantages</h4>
+            <ul>
+                <li>High variance — single trajectory estimate</li>
+                <li>Slow to propagate information backwards</li>
+            </ul>
+        </div>
+    </div>
+
+    <h3>4.2 Method 2: Temporal Difference (Bootstrapping)</h3>
+
+    <p>Use the current value estimate itself as part of the target:</p>
+
+    <div class="algorithm-box">
+        <h4>TD(0) / Bootstrapped Value Estimation</h4>
+        <ol>
+            <li>Collect transitions from policy \(\pi\)</li>
+            <li>For each \((s_{i,t}, a_{i,t}, r_{i,t}, s_{i,t+1})\), compute:
+            \[
+            y_{i,t} = r(s_{i,t}, a_{i,t}) + \hat{V}_\phi(s_{i,t+1})
+            \]
+            </li>
+            <li>Train value network:
+            \[
+            \min_\phi \sum_{i,t} \left(\hat{V}_\phi(s_{i,t}) - y_{i,t}\right)^2
+            \]
+            </li>
+            <li><strong>Update targets every gradient step!</strong></li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Why "Bootstrapping"?</strong> We're using our own estimate \(\hat{V}_\phi(s_{t+1})\) to create the target. The value function "pulls itself up by its bootstraps."
+    </div>
+
+    <div class="pros-cons">
+        <div class="pros">
+            <h4>Advantages</h4>
+            <ul>
+                <li>Low variance — uses learned estimate</li>
+                <li>Fast information propagation</li>
+                <li>Can use after single transition</li>
+            </ul>
+        </div>
+        <div class="cons">
+            <h4>Disadvantages</h4>
+            <ul>
+                <li>Biased — estimate may be wrong</li>
+                <li>Can propagate errors</li>
+            </ul>
+        </div>
+    </div>
+
+    <h3>4.3 Comparison: Monte Carlo vs Bootstrapping</h3>
+
+    <div class="example">
+        <strong>Example: Two Trajectories</strong>
+        <p>Trajectory 1 (black): ... → blue state → ... → reward = -1</p>
+        <p>Trajectory 2 (green): ... → blue state → ... → reward = +1</p>
+        <p>Rewards are 0 until the final state. Both trajectories pass through the same blue state.</p>
+
+        <table class="comparison-table">
+            <tr>
+                <th>Method</th>
+                <th>Blue State Value</th>
+                <th>Pink State Value (only in traj 1)</th>
+            </tr>
+            <tr>
+                <td>Monte Carlo</td>
+                <td>0 (average of -1 and +1)</td>
+                <td>-1 (only sees traj 1's outcome)</td>
+            </tr>
+            <tr>
+                <td>Bootstrapping</td>
+                <td>0 (same)</td>
+                <td>0 (uses blue state's estimated value)</td>
+            </tr>
+        </table>
+
+        <p><strong>Key Insight:</strong> Bootstrapping gives a better estimate for the pink state because it leverages information from both trajectories via the shared blue state.</p>
+    </div>
+
+    <h3>4.4 Method 3: N-Step Returns (Hybrid)</h3>
+
+    <p>Balance bias and variance by looking n steps ahead:</p>
+
+    <div class="definition">
+        <strong>N-Step Return Target:</strong>
+        \[
+        y_{i,t} = \sum_{t'=t}^{t+n-1} r(s_{i,t'}, a_{i,t'}) + \hat{V}_\phi(s_{i,t+n})
+        \]
+    </div>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Setting</th>
+            <th>Formula</th>
+            <th>Properties</th>
+        </tr>
+        <tr>
+            <td>n = 1 (TD(0))</td>
+            <td>\(r_t + \hat{V}(s_{t+1})\)</td>
+            <td>Lowest variance, highest bias</td>
+        </tr>
+        <tr>
+            <td>n = k</td>
+            <td>\(\sum_{t'=t}^{t+k-1} r_{t'} + \hat{V}(s_{t+k})\)</td>
+            <td>Balanced</td>
+        </tr>
+        <tr>
+            <td>n = T (MC)</td>
+            <td>\(\sum_{t'=t}^{T} r_{t'}\)</td>
+            <td>Lowest bias, highest variance</td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <strong>When to use what:</strong>
+        <ul>
+            <li><strong>Small n:</strong> When environment is stochastic, value estimate is good</li>
+            <li><strong>Large n:</strong> When environment is deterministic, value estimate is poor</li>
+            <li><strong>Small timesteps (e.g., 10ms):</strong> Use larger n since little happens per step</li>
+        </ul>
+    </div>
+
+    <h2>5. Discount Factors</h2>
+
+    <p>For infinite or very long episodes, summing all future rewards can cause numerical issues.</p>
+
+    <div class="definition">
+        <strong>Discounted Value Function:</strong>
+        \[
+        V^\pi(s) = \mathbb{E}\left[\sum_{t=0}^{\infty} \gamma^t r(s_t, a_t) \;\middle|\; s_0 = s\right]
+        \]
+        where \(\gamma \in [0, 1)\) is the discount factor.
+
+        <strong>Discounted TD Target:</strong>
+        \[
+        y_t = r_t + \gamma \hat{V}(s_{t+1})
+        \]
+
+        <strong>Discounted N-Step Return:</strong>
+        \[
+        y_t = \sum_{k=0}^{n-1} \gamma^k r_{t+k} + \gamma^n \hat{V}(s_{t+n})
+        \]
+    </div>
+
+    <div class="intuition">
+        <strong>Interpretation of \(\gamma\):</strong>
+        <ul>
+            <li>\(\gamma = 0\): Only care about immediate reward (greedy)</li>
+            <li>\(\gamma = 0.99\): Care about long-term, but diminishing</li>
+            <li>\(\gamma = 1\): Care equally about all future rewards (no discount)</li>
+        </ul>
+        <p>Equivalently: there's a \((1-\gamma)\) probability of "dying" each timestep, entering a zero-reward absorbing state.</p>
+    </div>
+
+    <h2>6. The Full Actor-Critic Algorithm</h2>
+
+    <div class="algorithm-box">
+        <h4>Algorithm: Advantage Actor-Critic (A2C)</h4>
+        <p><strong>Initialize:</strong> Policy \(\pi_\theta\), value function \(\hat{V}_\phi\)</p>
+        <p><strong>For each iteration:</strong></p>
+        <ol>
+            <li><strong>Collect data:</strong> Sample batch of trajectories from \(\pi_\theta\)</li>
+            <li><strong>Fit value function:</strong> For each \((s_t, a_t, r_t, s_{t+1})\):
+                <ul>
+                    <li>Compute target: \(y_t = r_t + \gamma \hat{V}_\phi(s_{t+1})\) (or n-step)</li>
+                    <li>Update: \(\phi \leftarrow \phi - \alpha_V \nabla_\phi (\hat{V}_\phi(s_t) - y_t)^2\)</li>
+                </ul>
+            </li>
+            <li><strong>Estimate advantages:</strong>
+                \[
+                \hat{A}_t = r_t + \gamma \hat{V}_\phi(s_{t+1}) - \hat{V}_\phi(s_t)
+                \]
+            </li>
+            <li><strong>Policy gradient:</strong>
+                \[
+                \hat{g} = \frac{1}{N} \sum_{i,t} \nabla_\theta \log \pi_\theta(a_{i,t}|s_{i,t}) \cdot \hat{A}_{i,t}
+                \]
+            </li>
+            <li><strong>Update policy:</strong> \(\theta \leftarrow \theta + \alpha_\pi \hat{g}\)</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Why "Actor-Critic"?</strong>
+        <ul>
+            <li><strong>Actor:</strong> The policy \(\pi_\theta\) — chooses actions</li>
+            <li><strong>Critic:</strong> The value function \(\hat{V}_\phi\) — evaluates how good states/actions are</li>
+        </ul>
+        <p>The critic helps the actor learn by providing better gradient estimates.</p>
+    </div>
+
+    <h2>7. Generalized Advantage Estimation (GAE)</h2>
+
+    <p>Instead of picking a single n, combine multiple n-step returns:</p>
+
+    <div class="definition">
+        <strong>GAE(\(\lambda\)):</strong>
+        \[
+        \hat{A}_t^{GAE(\lambda)} = \sum_{l=0}^{\infty} (\gamma\lambda)^l \delta_{t+l}
+        \]
+        where \(\delta_t = r_t + \gamma \hat{V}(s_{t+1}) - \hat{V}(s_t)\) is the TD error.
+
+        <p>This is equivalent to exponentially-weighted average of n-step advantages:</p>
+        \[
+        \hat{A}_t^{GAE(\lambda)} = (1-\lambda) \sum_{n=1}^{\infty} \lambda^{n-1} \hat{A}_t^{(n)}
+        \]
+    </div>
+
+    <table class="comparison-table">
+        <tr>
+            <th>\(\lambda\)</th>
+            <th>Behavior</th>
+        </tr>
+        <tr>
+            <td>\(\lambda = 0\)</td>
+            <td>TD(0): \(\hat{A}_t = \delta_t\) (low variance, high bias)</td>
+        </tr>
+        <tr>
+            <td>\(\lambda = 1\)</td>
+            <td>Monte Carlo (high variance, low bias)</td>
+        </tr>
+        <tr>
+            <td>\(\lambda \in (0,1)\)</td>
+            <td>Balanced (typically \(\lambda = 0.95\) works well)</td>
+        </tr>
+    </table>
+
+    <h2>8. Summary</h2>
+
+    <div class="key-takeaway">
+        <h3>Key Takeaways for Actor-Critic Methods</h3>
+        <ol>
+            <li><strong>Value functions</strong> \(V^\pi\), \(Q^\pi\), \(A^\pi\) quantify how good states/actions are</li>
+            <li><strong>Advantage = Q - V</strong> measures how much better an action is vs average</li>
+            <li><strong>Actor-critic</strong> uses learned value function for better gradient estimates</li>
+            <li><strong>Monte Carlo</strong> = unbiased but high variance (use actual rewards)</li>
+            <li><strong>Bootstrapping (TD)</strong> = biased but low variance (use value estimates)</li>
+            <li><strong>N-step returns</strong> balance bias and variance</li>
+            <li><strong>GAE</strong> combines multiple n-step estimates with exponential weighting</li>
+            <li><strong>Discount factor \(\gamma\)</strong> handles infinite horizons</li>
+        </ol>
+    </div>
+
+    <h2>9. Homework Problems</h2>
+
+    <h3>Problem 1: Value Function Calculation</h3>
+    <p><strong>Question:</strong> Consider a simple MDP with states \(s_1, s_2, s_3\) (absorbing). Policy \(\pi\) always takes action \(a\). Transitions: \(s_1 \xrightarrow{a, r=0} s_2\), \(s_2 \xrightarrow{a, r=1} s_3\). Calculate \(V^\pi(s_1)\), \(V^\pi(s_2)\), \(Q^\pi(s_1, a)\), \(A^\pi(s_1, a)\) with \(\gamma = 1\).</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p><strong>Value functions:</strong></p>
+        <ul>
+            <li>\(V^\pi(s_3) = 0\) (absorbing state, no more rewards)</li>
+            <li>\(V^\pi(s_2) = r(s_2, a) + V^\pi(s_3) = 1 + 0 = 1\)</li>
+            <li>\(V^\pi(s_1) = r(s_1, a) + V^\pi(s_2) = 0 + 1 = 1\)</li>
+        </ul>
+
+        <p><strong>Q-function:</strong></p>
+        <p>\(Q^\pi(s_1, a) = r(s_1, a) + V^\pi(s_2) = 0 + 1 = 1\)</p>
+
+        <p><strong>Advantage:</strong></p>
+        <p>Since there's only one action, \(V^\pi(s_1) = \mathbb{E}_a[Q^\pi(s_1, a)] = Q^\pi(s_1, a)\)</p>
+        <p>\(A^\pi(s_1, a) = Q^\pi(s_1, a) - V^\pi(s_1) = 1 - 1 = 0\)</p>
+
+        <p>This makes sense: with only one action, there's no "advantage" since you have no alternative. ∎</p>
+    </div>
+
+    <h3>Problem 2: TD vs MC Update</h3>
+    <p><strong>Question:</strong> You observe trajectory: \(s_1 \xrightarrow{r=0} s_2 \xrightarrow{r=0} s_3 \xrightarrow{r=10} s_4\) (terminal). Current estimates: \(\hat{V}(s_1) = 5, \hat{V}(s_2) = 3, \hat{V}(s_3) = 8, \hat{V}(s_4) = 0\). With \(\gamma = 1\), compute the TD(0) and MC targets for updating \(\hat{V}(s_1)\).</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p><strong>Monte Carlo target:</strong></p>
+        <p>Sum of actual rewards from \(s_1\):</p>
+        \[
+        y_1^{MC} = r_1 + r_2 + r_3 = 0 + 0 + 10 = 10
+        \]
+
+        <p><strong>TD(0) target:</strong></p>
+        <p>Immediate reward + estimated value of next state:</p>
+        \[
+        y_1^{TD} = r_1 + \gamma \hat{V}(s_2) = 0 + 1 \cdot 3 = 3
+        \]
+
+        <p><strong>Analysis:</strong></p>
+        <ul>
+            <li>MC target (10) is unbiased but high variance — depends on entire trajectory</li>
+            <li>TD target (3) is biased (since \(\hat{V}(s_2) = 3\) is wrong; true value is 10) but lower variance</li>
+            <li>After many updates, TD will propagate the correct value backwards</li>
+        </ul>
+        ∎
+    </div>
+
+    <h3>Problem 3: N-Step Returns</h3>
+    <p><strong>Question:</strong> Using the same trajectory from Problem 2, compute the 2-step return target for \(s_1\).</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p>2-step return: sum rewards for 2 steps, then bootstrap:</p>
+        \[
+        y_1^{(2)} = r_1 + \gamma r_2 + \gamma^2 \hat{V}(s_3)
+        \]
+        \[
+        = 0 + 1 \cdot 0 + 1^2 \cdot 8 = 8
+        \]
+
+        <p>This is between TD(0) target (3) and MC target (10), balancing bias and variance. ∎</p>
+    </div>
+
+    <h3>Problem 4: Advantage Estimation</h3>
+    <p><strong>Question:</strong> Given \(\hat{V}(s_t) = 5\), \(\hat{V}(s_{t+1}) = 7\), \(r_t = 2\), \(\gamma = 0.9\), compute the estimated advantage \(\hat{A}(s_t, a_t)\).</p>
+
+    <div class="example">
+        <strong>Solution:</strong>
+        <p>Using TD(0) advantage estimate:</p>
+        \[
+        \hat{A}(s_t, a_t) = r_t + \gamma \hat{V}(s_{t+1}) - \hat{V}(s_t)
+        \]
+        \[
+        = 2 + 0.9 \cdot 7 - 5 = 2 + 6.3 - 5 = 3.3
+        \]
+
+        <p><strong>Interpretation:</strong> The action taken was better than expected (positive advantage). The policy gradient will increase the likelihood of this action. ∎</p>
+    </div>
+
+    <h2>10. Interview Questions</h2>
+
+    <h3>Q1: Explain the difference between V, Q, and A functions.</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <ul>
+            <li><strong>\(V^\pi(s)\):</strong> Expected future reward from state \(s\), following policy \(\pi\). Answers "how good is this state?"</li>
+            <li><strong>\(Q^\pi(s,a)\):</strong> Expected future reward from state \(s\), taking action \(a\), then following \(\pi\). Answers "how good is this state-action pair?"</li>
+            <li><strong>\(A^\pi(s,a) = Q^\pi(s,a) - V^\pi(s)\):</strong> How much better is action \(a\) compared to average. Answers "should I change my action?"</li>
+        </ul>
+
+        <p><strong>Key relationships:</strong></p>
+        <ul>
+            <li>\(V^\pi(s) = \mathbb{E}_{a \sim \pi}[Q^\pi(s,a)]\)</li>
+            <li>\(\mathbb{E}_{a \sim \pi}[A^\pi(s,a)] = 0\) (advantages sum to zero)</li>
+            <li>\(Q^\pi(s,a) = r(s,a) + \gamma \mathbb{E}_{s'}[V^\pi(s')]\) (Bellman)</li>
+        </ul>
+    </div>
+
+    <h3>Q2: Why use advantage instead of Q-values in policy gradients?</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <ol>
+            <li><strong>Variance reduction:</strong> Q-values include the state value, which is irrelevant for action selection. Subtracting \(V(s)\) removes this source of variance.</li>
+
+            <li><strong>Centering:</strong> Advantages are centered around 0. Without this, all Q-values might be positive (or negative), causing the gradient to push in one direction regardless of action quality.</li>
+
+            <li><strong>Relative comparison:</strong> What matters is which action is better than others, not the absolute value. Advantage directly captures this.</li>
+
+            <li><strong>Mathematically:</strong> Using V as baseline is unbiased (proven in policy gradient lecture) and empirically reduces variance significantly.</li>
+        </ol>
+    </div>
+
+    <h3>Q3: When would you prefer Monte Carlo over TD learning?</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p><strong>Prefer Monte Carlo when:</strong></p>
+        <ul>
+            <li>Episodes are short (variance is manageable)</li>
+            <li>Environment is highly stochastic (TD bias from wrong estimates compounds)</li>
+            <li>Value function approximation is poor (bootstrapping from wrong values hurts)</li>
+            <li>You need unbiased estimates (e.g., for theoretical guarantees)</li>
+        </ul>
+
+        <p><strong>Prefer TD when:</strong></p>
+        <ul>
+            <li>Episodes are long or infinite (can't wait for episode end)</li>
+            <li>Environment is relatively deterministic</li>
+            <li>Value function approximation is good</li>
+            <li>You need sample efficiency (TD updates after every step)</li>
+            <li>You want fast credit assignment (information propagates quickly)</li>
+        </ul>
+
+        <p><strong>In practice:</strong> N-step returns with n=5-20, or GAE with λ=0.95, often work best.</p>
+    </div>
+
+    <h3>Q4: Describe the bias-variance tradeoff in value estimation.</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <table class="comparison-table">
+            <tr>
+                <th>Method</th>
+                <th>Bias</th>
+                <th>Variance</th>
+                <th>Source</th>
+            </tr>
+            <tr>
+                <td>Monte Carlo</td>
+                <td>None (unbiased)</td>
+                <td>High</td>
+                <td>Single trajectory randomness</td>
+            </tr>
+            <tr>
+                <td>TD(0)</td>
+                <td>High (from \(\hat{V}\) error)</td>
+                <td>Low</td>
+                <td>Only one random transition</td>
+            </tr>
+            <tr>
+                <td>N-step</td>
+                <td>Medium</td>
+                <td>Medium</td>
+                <td>Balanced</td>
+            </tr>
+        </table>
+
+        <p><strong>Why the tradeoff matters:</strong></p>
+        <ul>
+            <li>High variance → noisy gradients → slow/unstable learning</li>
+            <li>High bias → wrong gradient direction → suboptimal policy</li>
+            <li>Need to balance based on problem characteristics</li>
+        </ul>
+    </div>
+
+    <h3>Q5: How does the discount factor γ affect learning?</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <p><strong>Effects of γ:</strong></p>
+        <ul>
+            <li><strong>γ close to 0:</strong> Myopic agent, only cares about immediate reward. Learns fast but may miss long-term opportunities.</li>
+            <li><strong>γ close to 1:</strong> Far-sighted agent, weights future heavily. Slower learning, but captures long-term structure.</li>
+        </ul>
+
+        <p><strong>Practical considerations:</strong></p>
+        <ul>
+            <li>γ=0.99 is common default for finite-horizon tasks</li>
+            <li>Smaller γ can help with numerical stability</li>
+            <li>γ affects effective planning horizon: ~1/(1-γ) steps</li>
+            <li>Too small γ: agent won't learn delayed rewards</li>
+            <li>γ=1 only works for finite episodes</li>
+        </ul>
+
+        <p><strong>Interpretation:</strong> Equivalent to (1-γ) probability of episode ending each step, or exponential decay of reward importance.</p>
+    </div>
+
+    <h3>Q6: Implement the advantage estimation step in pseudocode.</h3>
+    <div class="example">
+        <strong>Answer:</strong>
+        <div class="code-block">
+<pre>def compute_advantages(rewards, values, gamma=0.99, lam=0.95):
+    """
+    Compute GAE advantages.
+
+    Args:
+        rewards: list of rewards [r_0, r_1, ..., r_T-1]
+        values: list of value estimates [V(s_0), ..., V(s_T)]
+        gamma: discount factor
+        lam: GAE lambda parameter
+
+    Returns:
+        advantages: list of advantage estimates
+    """
+    T = len(rewards)
+    advantages = [0] * T
+
+    # Compute backwards (for efficiency)
+    gae = 0
+    for t in reversed(range(T)):
+        # TD error: δ_t = r_t + γV(s_{t+1}) - V(s_t)
+        delta = rewards[t] + gamma * values[t+1] - values[t]
+
+        # GAE: A_t = δ_t + γλ * A_{t+1}
+        gae = delta + gamma * lam * gae
+        advantages[t] = gae
+
+    return advantages</pre>
+        </div>
+    </div>
+
+    <div class="nav-links">
+        <a href="lecture_03_policy_gradients.html">&larr; Previous: Policy Gradients</a>
+        <a href="lecture_05_off_policy_actor_critic.html">Next: Off-Policy Actor-Critic &rarr;</a>
+    </div>
+
+</body>
+</html>

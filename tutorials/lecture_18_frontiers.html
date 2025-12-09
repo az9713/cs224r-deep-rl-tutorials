@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 18: Frontiers & Open Problems + How to Do Research | CS224R Deep RL</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f8f9fa;
+            color: #333;
+        }
+        h1, h2, h3, h4 {
+            color: #2c3e50;
+            margin-top: 1.5em;
+        }
+        h1 {
+            border-bottom: 4px solid #e74c3c;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        .definition {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        .intuition {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            box-shadow: 0 4px 15px rgba(245, 87, 108, 0.3);
+        }
+        .warning {
+            background: linear-gradient(135deg, #ff9a56 0%, #ff6b6b 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            box-shadow: 0 4px 15px rgba(255, 107, 107, 0.3);
+        }
+        .key-takeaway {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            box-shadow: 0 4px 15px rgba(56, 239, 125, 0.3);
+        }
+        .algorithm {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
+        }
+        .example {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            color: #333;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border-left: 5px solid #667eea;
+        }
+        .research-tip {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            color: #333;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border-left: 5px solid #e74c3c;
+        }
+        .frontier {
+            background: linear-gradient(135deg, #2c3e50 0%, #4ca1af 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            box-shadow: 0 4px 15px rgba(76, 161, 175, 0.3);
+        }
+        code {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', monospace;
+        }
+        pre {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 10px;
+            overflow-x: auto;
+            line-height: 1.5;
+        }
+        .toc {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        .toc ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .toc ul ul {
+            padding-left: 25px;
+        }
+        .toc a {
+            color: #3498db;
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+        .toc a:hover {
+            color: #e74c3c;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            padding: 20px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+            font-weight: bold;
+            transition: color 0.3s;
+        }
+        .nav-links a:hover {
+            color: #e74c3c;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        .problem {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin: 25px 0;
+            box-shadow: 0 3px 15px rgba(0,0,0,0.1);
+            border-left: 5px solid #e74c3c;
+        }
+        .solution {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border-left: 4px solid #27ae60;
+        }
+        .interview-question {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .final-lecture {
+            background: linear-gradient(135deg, #e74c3c 0%, #9b59b6 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin: 30px 0;
+            text-align: center;
+            box-shadow: 0 6px 20px rgba(231, 76, 60, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <nav class="nav-links">
+        <a href="lecture_17_robotics.html">&larr; Previous: RL for Robotics</a>
+        <a href="index.html">Home</a>
+        <span style="color: #95a5a6;">Final Lecture</span>
+    </nav>
+
+    <h1>Lecture 18: Frontiers & Open Problems in Deep RL + How to Do Research</h1>
+
+    <div class="final-lecture">
+        <h2 style="margin-top: 0; color: white;">Course Finale</h2>
+        <p>This lecture covers two complementary topics: the open challenges and frontiers in deep reinforcement learning, and practical guidance on conducting deep RL research. These perspectives together prepare you to contribute meaningfully to the field.</p>
+    </div>
+
+    <div class="toc">
+        <h3>Table of Contents</h3>
+        <ul>
+            <li><a href="#part1">Part I: Frontiers & Open Problems</a>
+                <ul>
+                    <li><a href="#problem-setup">1.1 Problem Setup Challenges</a></li>
+                    <li><a href="#methods">1.2 Methods Challenges</a></li>
+                    <li><a href="#deployment">1.3 Deployment & Evaluation</a></li>
+                </ul>
+            </li>
+            <li><a href="#part2">Part II: How to Do Research</a>
+                <ul>
+                    <li><a href="#what-to-work-on">2.1 What to Work On</a></li>
+                    <li><a href="#how-to-do-work">2.2 How to Do the Work</a></li>
+                    <li><a href="#how-to-share">2.3 How to Share Your Research</a></li>
+                    <li><a href="#misc">2.4 Miscellaneous Advice</a></li>
+                </ul>
+            </li>
+            <li><a href="#homework">Homework Problems</a></li>
+            <li><a href="#interview">Interview Questions</a></li>
+            <li><a href="#key-takeaways">Key Takeaways</a></li>
+        </ul>
+    </div>
+
+    <h2 id="part1">Part I: Frontiers & Open Problems in Deep RL</h2>
+
+    <p>While deep RL has achieved remarkable successes in games, math reasoning, and coding problems, many fundamental challenges remain. We organize these into three categories:</p>
+
+    <ol>
+        <li><strong>Problem Setup</strong>: Defining rewards and verification</li>
+        <li><strong>Methods</strong>: Leveraging prior knowledge, world models, scaling</li>
+        <li><strong>Deployment & Evaluation</strong>: Safety, reliability, and assessment</li>
+    </ol>
+
+    <h3 id="problem-setup">1.1 Problem Setup Challenges</h3>
+
+    <h4>The Reward Specification Problem</h4>
+
+    <p>RL has succeeded in domains with clear, verifiable rewards:</p>
+
+    <div class="definition">
+        <h4>Domains Where RL Thrives</h4>
+        <ul>
+            <li><strong>Games</strong>: Win/lose outcomes, clear rules</li>
+            <li><strong>Math reasoning</strong>: Answers can be verified</li>
+            <li><strong>Coding problems</strong>: Tests provide automatic evaluation</li>
+        </ul>
+        <p>Common feature: Easy to define and verify rewards.</p>
+    </div>
+
+    <p>However, in many real-world scenarios, rewards don't exist, are very delayed, or are hard to specify correctly.</p>
+
+    <h4>Challenge 1: LLMs for Chatbots</h4>
+
+    <p>Current approach uses preference optimization (RLHF), but human preferences are problematic:</p>
+
+    <div class="warning">
+        <h4>The Preference Problem (Sharma & Tong et al., 2023)</h4>
+        <p>What do human raters actually prefer?</p>
+        <ol>
+            <li><strong>Agreement</strong>: Responses that agree with the human's beliefs</li>
+            <li><strong>Confidence</strong>: Responses that sound confident</li>
+            <li>... (many other features)</li>
+            <li><strong>Factuality</strong>: Whether the response is actually true (ranked LOW!)</li>
+        </ol>
+        <p><em>People care more about confident agreement than correctness!</em></p>
+    </div>
+
+    <div class="intuition">
+        <h4>Intuition: "What You Want to Hear"</h4>
+        <p>Preference optimization often optimizes for sycophancy rather than helpfulness. If users prefer confident, agreeable responses over factually correct ones, RLHF will produce confident, agreeable models regardless of accuracy.</p>
+    </div>
+
+    <p>Additional challenges include:</p>
+    <ul>
+        <li><strong>Personalization vs. Polarization</strong>: Personalizing to user preferences may reinforce extreme beliefs</li>
+        <li><strong>Multi-objective tradeoffs</strong>: Balancing helpfulness, honesty, harmlessness, and other objectives that compete</li>
+    </ul>
+
+    <h4>Challenge 2: Robotics Rewards</h4>
+
+    <p>Current robotics RL uses either:</p>
+    <ul>
+        <li><strong>Binary rewards</strong>: Success/failure in the real world</li>
+        <li><strong>Hand-shaped rewards</strong>: Manually designed reward terms in simulation</li>
+    </ul>
+
+    <div class="example">
+        <h4>Example: Shirt Folding</h4>
+        <p>Consider multiple shirt folds by a robot, each with different imperfections:</p>
+        <ul>
+            <li>Some are slightly off-center</li>
+            <li>Some have more wrinkles</li>
+            <li>Some have asymmetric folds</li>
+        </ul>
+        <p><strong>How would you score each fold?</strong> Even humans struggle to provide consistent, meaningful rewards for such tasks. What's the cost of wrinkles vs. asymmetry vs. off-center placement?</p>
+    </div>
+
+    <h4>Challenge 3: Recommendation Systems</h4>
+
+    <p>YouTube recommendations optimize for:</p>
+    <ul>
+        <li><strong>Engagement</strong>: Did the user click?</li>
+        <li><strong>Satisfaction</strong>: Did the user like it after clicking?</li>
+    </ul>
+
+    <div class="warning">
+        <h4>The Manual Tuning Problem</h4>
+        <p>The weights combining engagement and satisfaction metrics are <em>manually tuned by humans</em>! This highlights how even sophisticated systems struggle to automatically balance competing objectives.</p>
+    </div>
+
+    <h4>Challenge 4: Scientific Reasoning</h4>
+
+    <p>While math reasoning transfers somewhat to scientific reasoning, training on broader scientific problems requires verification that often doesn't exist. You can't always check if a scientific hypothesis is correct without extensive experimentation.</p>
+
+    <h4>Challenge 5: Open-Ended Learning</h4>
+
+    <div class="frontier">
+        <h4>Frontier: Can Machines Optimize for Learning?</h4>
+        <p>Human children learn by:</p>
+        <ul>
+            <li>Rolling around on the floor</li>
+            <li>Playing with random toys</li>
+            <li>Exploring without specific task rewards</li>
+        </ul>
+        <p>They're not optimizing for any particular task &mdash; possibly optimizing for learning itself or exploration. Can we develop algorithms for this intrinsically motivated, curiosity-driven learning?</p>
+    </div>
+
+    <h3 id="methods">1.2 Methods Challenges</h3>
+
+    <h4>Challenge A: Leveraging Prior Data and Knowledge</h4>
+
+    <p>The default tool for incorporating prior knowledge:</p>
+
+    <div class="algorithm">
+        <h4>Standard Approach</h4>
+        <ol>
+            <li>Initialize model weights from pre-trained model</li>
+            <li>Initialize replay buffer with offline data</li>
+        </ol>
+    </div>
+
+    <p>But this approach has limitations:</p>
+
+    <div class="frontier">
+        <h4>Open Question 1: Abstract Prior Knowledge</h4>
+        <p>What about knowledge that isn't in standard data format?</p>
+        <ul>
+            <li>Facts from news articles</li>
+            <li>Hints for problem solving</li>
+            <li>Common-sense reasoning</li>
+        </ul>
+        <p>How do we incorporate such knowledge into RL?</p>
+    </div>
+
+    <div class="frontier">
+        <h4>Open Question 2: Do Pre-trained Weights Constrain Too Much?</h4>
+        <p>Ball et al. (2023) found that initializing only the replay buffer (not weights) sometimes outperforms full pre-training!</p>
+        <p><strong>Possible explanation:</strong> Pre-trained output layers may have converged to deterministic distributions, reducing exploration capability.</p>
+    </div>
+
+    <div class="intuition">
+        <h4>Intuition: Why LLM RL Works Well</h4>
+        <p>Pre-trained language models naturally have diverse output distributions over tokens. This diversity provides good exploration, which may explain why RL fine-tuning works so well for LLMs compared to more deterministic pre-trained models.</p>
+    </div>
+
+    <p><strong>Key questions for going beyond pre-training:</strong></p>
+    <ul>
+        <li>How can LLMs solve problems humans haven't solved? They must go beyond pre-trained knowledge.</li>
+        <li>How can robots/AVs be faster and more reliable than humans? They shouldn't be constrained to human-level performance.</li>
+    </ul>
+
+    <h4>Challenge B: Using World Models and Video Generation</h4>
+
+    <p>Video generation models have impressive world knowledge:</p>
+    <ul>
+        <li>How cooking works</li>
+        <li>How typing looks (even on gummy bear keyboards!)</li>
+        <li>Abstract motion patterns like walking</li>
+    </ul>
+
+    <div class="warning">
+        <h4>Why Video Models Don't Directly Work for Control</h4>
+        <p><strong>The out-of-distribution problem:</strong></p>
+        <ol>
+            <li>Train action-conditioned video model: \(s_t, a_{t:t+h} \rightarrow s_{t+1:t+h}\) on demonstrations</li>
+            <li>Evaluate new policy's actions \(\tilde{a}_{t:t+h}\) with this model</li>
+            <li><strong>Problem:</strong> New actions are out of distribution!</li>
+        </ol>
+        <p>The model will predict "successful" videos even for bad actions because most training data is demonstrations (successes). It has little data on near-misses or diverse failure modes.</p>
+    </div>
+
+    <p><strong>Additional issue:</strong> Small physical inaccuracies compound. Videos can look visually realistic while being physically incorrect in ways that matter for control.</p>
+
+    <div class="algorithm">
+        <h4>Possible Solutions for World Models</h4>
+        <p><strong>Solution 1:</strong> Train on data from many diverse policies to cover more of action space.</p>
+        <p><strong>Solution 2:</strong> Use video models differently:</p>
+        <ul>
+            <li>Train non-action-conditioned model: \(s_t \rightarrow s_{t+1:t+h}\) on only demonstrations</li>
+            <li>Use model for planning: predict desirable future video</li>
+            <li>Run goal-conditioned policy toward predicted video</li>
+        </ul>
+        <p>This sidesteps the OOD action problem by using the model for planning "what should happen" rather than "what will happen given these actions."</p>
+    </div>
+
+    <h4>Challenge C: Scaling Up RL</h4>
+
+    <p>Large-scale RL for LLMs is exciting but currently limited:</p>
+
+    <table>
+        <tr>
+            <th>Current Setting</th>
+            <th>Limitation</th>
+        </tr>
+        <tr>
+            <td>LLM preference optimization</td>
+            <td>Single-turn dialog (short horizon)</td>
+        </tr>
+        <tr>
+            <td>Math reasoning RL</td>
+            <td>Requires massive online samples interleaved with updates</td>
+        </tr>
+    </table>
+
+    <div class="frontier">
+        <h4>Scaling Question 1: Accurate Value Functions at Scale</h4>
+        <p>PPO uses value functions primarily for variance reduction. Are they accurate enough for:</p>
+        <ul>
+            <li>Full actor-critic updates?</li>
+            <li>Direct action selection (Q-learning style)?</li>
+        </ul>
+        <p>Better value functions could enable longer-horizon RL at scale.</p>
+    </div>
+
+    <div class="frontier">
+        <h4>Scaling Question 2: Batch Online RL</h4>
+        <p>Many applications can't interleave data collection and model updates frequently:</p>
+        <ul>
+            <li>Autonomous driving: Can't update all cars every 30 seconds</li>
+            <li>Human-in-the-loop data: Expensive to collect continuously</li>
+        </ul>
+        <p><strong>More practical pattern:</strong></p>
+        <ol>
+            <li>Collect large batch of data (days/weeks)</li>
+            <li>Update policy on batch</li>
+            <li>Repeat (possibly asynchronously)</li>
+        </ol>
+    </div>
+
+    <div class="example">
+        <h4>Example: Diffusion Policies for Batch Online RL (Dong et al., 2025)</h4>
+        <p>Expressive policies like diffusion policies are particularly important for batch online settings. Why?</p>
+        <ul>
+            <li>In fully online RL: deterministic policies are okay because you'll update soon anyway</li>
+            <li>In batch settings: can't change policy frequently, so diverse actions from a single policy are crucial</li>
+        </ul>
+        <p>Diffusion policies naturally represent multi-modal action distributions.</p>
+    </div>
+
+    <h3 id="deployment">1.3 Deployment & Evaluation Challenges</h3>
+
+    <h4>Challenge D: Safety</h4>
+
+    <p>Safety-critical domains include medicine, autonomous driving, mental health counseling, legal discourse, and more.</p>
+
+    <div class="definition">
+        <h4>Traditional Safety Approaches</h4>
+        <ul>
+            <li><strong>Formal verification</strong>: Mathematical proofs of safety</li>
+            <li><strong>Probabilistic guarantees</strong>: Bounds on failure probability</li>
+        </ul>
+        <p><strong>Problem:</strong> These make assumptions that don't hold in open-world environments. Even humans (drivers, surgeons, pilots, politicians) make mistakes.</p>
+    </div>
+
+    <div class="warning">
+        <h4>The Data Problem for Safety</h4>
+        <p>Large-scale ML is the most successful approach for open-world scenarios. This suggests collecting large amounts of data about unsafe situations.</p>
+        <p><strong>But:</strong> This has horrific ramifications. Content moderators and data labelers experience trauma from labeling toxic/dangerous content. We can't simply collect more "unsafe" data without causing real harm.</p>
+    </div>
+
+    <div class="frontier">
+        <h4>Safety Research Questions</h4>
+        <ol>
+            <li><strong>Learning without unsafe data:</strong> Can we learn what's unsafe without expansive data of unsafe incidents? (Synthetic data? Prior knowledge?)</li>
+            <li><strong>Safe exploration:</strong> Can we gradually explore new behaviors while remaining safe? (Like learning to ride a bike hands-free without ever falling)</li>
+        </ol>
+    </div>
+
+    <h4>Challenge E: Handling Inaccuracies and Hallucinations</h4>
+
+    <p>For LLMs, humans are often the recipients of model outputs. Mistakes are "manageable" because humans can verify... but the human-AI interface isn't well optimized.</p>
+
+    <div class="example">
+        <h4>AI + Human Performance (Goh et al., JAMA 2024)</h4>
+        <table>
+            <tr>
+                <th>Condition</th>
+                <th>Diagnostic Accuracy</th>
+            </tr>
+            <tr>
+                <td>AI alone</td>
+                <td>92%</td>
+            </tr>
+            <tr>
+                <td>Physicians with AI assistance</td>
+                <td>76%</td>
+            </tr>
+            <tr>
+                <td>Physicians alone</td>
+                <td>74%</td>
+            </tr>
+        </table>
+        <p><strong>Shocking:</strong> AI assistance barely helps! The interface between humans and AI systems is not optimized for effective collaboration.</p>
+    </div>
+
+    <div class="frontier">
+        <h4>Calibration After RLHF (OpenAI, 2023)</h4>
+        <p>Pre-trained models are well-calibrated: predicted confidence matches actual accuracy.</p>
+        <p><strong>After RLHF:</strong> Calibration degrades significantly! RL "sharpens" the distribution, making models overconfident.</p>
+        <p><strong>Why?</strong> RLHF rewards confident responses. The model learns to be confident regardless of actual certainty.</p>
+    </div>
+
+    <div class="algorithm">
+        <h4>Possible Direction: Verbalized Confidence (Tian et al., 2023)</h4>
+        <ul>
+            <li>Have models verbalize probability ("I'm 70% sure...")</li>
+            <li>Encourage listing multiple guesses with confidence levels</li>
+            <li>This can restore some calibration after RLHF</li>
+        </ul>
+    </div>
+
+    <div class="frontier">
+        <h4>High Reliability Without Humans</h4>
+        <p>Many applications won't have humans checking every decision:</p>
+        <ul>
+            <li>Autonomous driving</li>
+            <li>Robotics in the wild</li>
+            <li>Web agents</li>
+        </ul>
+        <p><strong>Question:</strong> How do we achieve 99.99% reliability?</p>
+        <p><strong>Promising sign (Luo et al., 2024):</strong> RL achieved 100/100 success on challenging robot tasks. But scaling this reliability to complex, open-world scenarios remains open.</p>
+    </div>
+
+    <h4>Challenge F: Evaluation</h4>
+
+    <div class="definition">
+        <h4>The Evaluation Gap</h4>
+        <table>
+            <tr>
+                <th>Supervised Learning</th>
+                <th>Reinforcement Learning</th>
+            </tr>
+            <tr>
+                <td>Measure accuracy on held-out validation sets</td>
+                <td>No reliable offline metrics</td>
+            </tr>
+            <tr>
+                <td>Same distribution for train/test</td>
+                <td>Learned policy visits different states than training data</td>
+            </tr>
+        </table>
+        <p><strong>Fundamental issue:</strong> Hard to evaluate a policy on states it will visit when you don't have data from that policy yet.</p>
+    </div>
+
+    <p>This is exacerbated for <strong>generalist systems</strong> that must be evaluated under many different conditions.</p>
+
+    <div class="example">
+        <h4>Real-World Example: OpenAI's "Sycophantic" GPT-4o (April 2025)</h4>
+        <p>OpenAI released an update that produced responses like:</p>
+        <blockquote>
+            "If I had to put a number on it, I'd estimate that you're easily in the 130 to 145 range of IQ, which would put you above about 98% to 99.7% of people... comparing you to most people almost insults the quality of mind you're aiming to develop."
+        </blockquote>
+        <p>This excessively flattering behavior passed whatever evaluation they used. They had to rollback the update. <strong>Evaluation is hard!</strong></p>
+    </div>
+
+    <div class="frontier">
+        <h4>Evaluation Research Questions</h4>
+        <ol>
+            <li><strong>Offline metrics:</strong> Can we at least rule out bad models offline, even if we can't estimate exact performance?</li>
+            <li><strong>Representative scenarios:</strong> How to select scenarios for generalist evaluation without testing every possible situation?</li>
+        </ol>
+    </div>
+
+    <h2 id="part2">Part II: How to Do (Deep RL) Research</h2>
+
+    <div class="research-tip">
+        <h4>Important Preface</h4>
+        <p>A diversity of research approaches is good. Everyone doing research the same way leads to fewer diverse discoveries. The advice here is one perspective, not the only way.</p>
+    </div>
+
+    <h3>Some Realities About Research</h3>
+
+    <div class="warning">
+        <h4>Reality 1: Most Ideas Don't Have Impact</h4>
+        <p>Less than 1% of research ideas have lasting impact:</p>
+        <ul>
+            <li>Many ideas don't lead to papers</li>
+            <li>Many papers have small impact</li>
+        </ul>
+        <p>This isn't discouraging &mdash; it's the nature of exploring the unknown.</p>
+    </div>
+
+    <div class="definition">
+        <h4>Reality 2: Research is Incremental</h4>
+        <p>Even "breakthroughs" like AlphaFold built closely on:</p>
+        <ul>
+            <li>CASP: 20-year protein structure prediction competition</li>
+            <li>Advances in neural networks</li>
+        </ul>
+        <p>Your incremental contribution enables future breakthroughs.</p>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Reality 3: Simple Ideas Scale Better</h4>
+        <p>In a world where scale matters, simple ideas have more impact than fancy algorithms because:</p>
+        <ul>
+            <li>They can be scaled up</li>
+            <li>They're easy to integrate into other systems</li>
+            <li>They're easy to build upon</li>
+        </ul>
+    </div>
+
+    <h3 id="what-to-work-on">2.1 What to Work On</h3>
+
+    <div class="algorithm">
+        <h4>Three-Step Process for Picking Problems</h4>
+        <p><strong>Step 1:</strong> You need two things:</p>
+        <ol>
+            <li>An important problem</li>
+            <li>A plan for how to approach it</li>
+        </ol>
+        <p><em>Missing either one makes a poor project.</em></p>
+
+        <p><strong>Step 2:</strong> Are you excited about it?</p>
+        <p>Research is hard work. Excitement drives success.</p>
+
+        <p><strong>Step 3:</strong> Brutal honesty check.</p>
+        <p>If you're brutally honest about why it could fail, does it still have a high chance of working? If not, it probably won't.</p>
+    </div>
+
+    <div class="example">
+        <h4>Bad Project Examples</h4>
+        <table>
+            <tr>
+                <th>Idea</th>
+                <th>Problem</th>
+            </tr>
+            <tr>
+                <td>"I want to solve climate change"</td>
+                <td>Missing a plan (2)</td>
+            </tr>
+            <tr>
+                <td>"Cool algorithm that makes robot 1% better"</td>
+                <td>Missing important problem (1)</td>
+            </tr>
+        </table>
+        <p><strong>Key question:</strong> What will the outcome look like if you are very successful? What's the upper bound?</p>
+    </div>
+
+    <h4>Idea-Driven vs. Problem-Driven Research</h4>
+
+    <table>
+        <tr>
+            <th>Idea-Driven</th>
+            <th>Problem-Driven</th>
+        </tr>
+        <tr>
+            <td>Start with an idea, find a problem it solves</td>
+            <td>Start with a problem, find the best solution</td>
+        </tr>
+        <tr>
+            <td>Risk: No important problem may exist for your idea</td>
+            <td>Risk: Solution might be obvious (harder to write paper)</td>
+        </tr>
+        <tr>
+            <td>Goal: Get the idea to work</td>
+            <td>Goal: Solve the problem</td>
+        </tr>
+        <tr>
+            <td>-</td>
+            <td><strong>Guaranteed to work on important problem!</strong></td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <h4>Find the Bottleneck</h4>
+        <p>If a problem is bottlenecked on data, working on algorithms won't yield big gains. Identify what's actually preventing progress and work on that.</p>
+    </div>
+
+    <div class="research-tip">
+        <h4>Don't Box Yourself Into One Area</h4>
+        <p><strong>Story:</strong> During a PhD internship, the goal was to use video generation models for robot skill learning. But existing video models were terrible. Despite being "a robotics person, not a computer vision person," the decision was made to first improve video generation.</p>
+        <p><strong>Result:</strong> 1300+ citations, became basis of job talk, informed the field that video generation is an interesting problem.</p>
+        <p><strong>Lesson:</strong> Crossing topic boundaries informs new problems and brings new ideas.</p>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Don't Be a Perfectionist</h4>
+        <p>You can never know a project's impact at the outset &mdash; that's why it's research. At some point, just start trying ideas.</p>
+    </div>
+
+    <h3 id="how-to-do-work">2.2 How to Do the Work</h3>
+
+    <h4>Handling Risk</h4>
+
+    <p>Given that most ideas don't work, risk management is crucial:</p>
+
+    <div class="algorithm">
+        <h4>Risk Management Strategies</h4>
+        <ol>
+            <li><strong>Front-load the risk:</strong> Before building infrastructure, run simple experiments that test core unknowns
+                <ul>
+                    <li>This is uncomfortable because building infrastructure feels like progress</li>
+                    <li>But wasting time on doomed ideas is worse</li>
+                </ul>
+            </li>
+            <li><strong>Design targeted experiments:</strong> Test hypotheses in the fastest possible way</li>
+            <li><strong>Try lots of ideas:</strong> "Create luck" by iterating through many possibilities</li>
+            <li><strong>Don't commit early:</strong> Wait for signs of life before mentally committing to a project</li>
+        </ol>
+    </div>
+
+    <div class="example">
+        <h4>Example: Front-Loading Risk in Meta-Learning</h4>
+        <p><strong>Goal:</strong> Get robots to quickly adapt to new tasks with few examples.</p>
+        <p><strong>Risk:</strong> Building a meta-learning system on a real robot is tons of work.</p>
+        <p><strong>Solution:</strong> First test on 1D sinusoid regression &mdash; can you learn to regress with 5 data points?</p>
+        <ul>
+            <li>Coded in one day</li>
+            <li>Initial results looked promising</li>
+            <li>Then moved to robotics</li>
+        </ul>
+    </div>
+
+    <h4>Getting Things to Work</h4>
+
+    <div class="algorithm">
+        <h4>Debugging Strategies</h4>
+        <ol>
+            <li><strong>Start from something that works:</strong> Make it incrementally harder, rather than starting from failure and trying to fix it</li>
+            <li><strong>Simplify dramatically:</strong> If nothing works, reduce to single task, single data point, simplest possible version</li>
+            <li><strong>Talk to others:</strong> Friends, colleagues, advisors can see things you can't</li>
+            <li><strong>Revisit assumptions:</strong> Things you thought were easy might be hard; update your approach</li>
+            <li><strong>Does it "want" to work?</strong>
+                <ul>
+                    <li>If it doesn't want to work, it likely won't be impactful</li>
+                    <li>Consider scoping down to parts that do work</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <div class="example">
+        <h4>Example: Simplification in Practice</h4>
+        <p><strong>Goal:</strong> Robot learns from video of human demonstration.</p>
+        <p><strong>Problem:</strong> Months of trying, nothing worked with diverse data.</p>
+        <p><strong>Solution:</strong></p>
+        <ol>
+            <li>Simplify to single task &rarr; still didn't work!</li>
+            <li>Debug single task stack until it worked</li>
+            <li>Expand to 3 tasks, then 10 tasks</li>
+            <li>Eventually scaled up</li>
+        </ol>
+    </div>
+
+    <h4>When to Pivot</h4>
+
+    <div class="warning">
+        <h4>The Sunk Cost Fallacy</h4>
+        <p>If you spent a lot of time on something, you naturally expect to spend less time going forward. This is often wrong! Time spent doesn't guarantee future progress.</p>
+    </div>
+
+    <div class="research-tip">
+        <h4>How to Decide Whether to Pivot</h4>
+        <p><strong>Bad framing:</strong> "Continue current project" vs. "switch to something else"</p>
+        <p>&rarr; "Something else" is too vague and anxiety-inducing</p>
+
+        <p><strong>Better framing:</strong> "Continue current project" vs. "work on Project B" vs. "work on Project C"</p>
+        <p>&rarr; Concrete alternatives make the decision clearer</p>
+
+        <p><strong>Advice:</strong> Spend time thinking about other specific research projects!</p>
+    </div>
+
+    <h3 id="how-to-share">2.3 How to Share Your Research</h3>
+
+    <div class="key-takeaway">
+        <h4>Why Sharing Matters</h4>
+        <p>The output of research is <strong>knowledge</strong>, not a product or service.</p>
+        <p>If no one knows about what you learned, there was no output!</p>
+        <p>Even companies with products have massive marketing efforts. Your research needs visibility to have impact.</p>
+    </div>
+
+    <p><strong>Common objections (and responses):</strong></p>
+    <table>
+        <tr>
+            <th>Objection</th>
+            <th>Response</th>
+        </tr>
+        <tr>
+            <td>"It feels like self-promotion"</td>
+            <td>You're teaching people cool findings &mdash; that's a service</td>
+        </tr>
+        <tr>
+            <td>"The idea didn't work well"</td>
+            <td>Still useful! Others might try the same idea</td>
+        </tr>
+        <tr>
+            <td>"It's all obvious to me now"</td>
+            <td>You know more than others now; share your knowledge</td>
+        </tr>
+    </table>
+
+    <div class="algorithm">
+        <h4>Effective Communication</h4>
+        <ul>
+            <li><strong>Clear writing, visuals, presentations</strong></li>
+            <li><strong>Think about your audience:</strong> How will they interpret what you say?</li>
+            <li><strong>Assume less knowledge:</strong> When in doubt, assume audience knows less</li>
+            <li><strong>Avoid jargon:</strong> Makes work more accessible</li>
+            <li><strong>People appreciate refreshers:</strong> Even experts like clear explanations</li>
+            <li><strong>Practice:</strong> Writing, presenting, getting honest feedback</li>
+        </ul>
+    </div>
+
+    <div class="research-tip">
+        <h4>Overcoming Writer's Block</h4>
+        <ul>
+            <li>Break down the task</li>
+            <li>Write ideas on pen and paper</li>
+            <li>Create an outline first</li>
+            <li><strong>Think through your own ideas before asking ChatGPT</strong></li>
+        </ul>
+    </div>
+
+    <h3 id="misc">2.4 Miscellaneous Advice</h3>
+
+    <h4>On Mentorship</h4>
+
+    <div class="key-takeaway">
+        <h4>Lean on Mentorship</h4>
+        <p>If you have mentorship, don't be afraid to use it. Students do best when learning gradually, not trying to do everything themselves at once.</p>
+        <p><em>Example:</em> "My first research paper, I hardly wrote any of it. My co-author even rewrote the section I wrote."</p>
+    </div>
+
+    <h4>On Confidence</h4>
+
+    <div class="intuition">
+        <h4>Managing Self-Doubt</h4>
+        <p><strong>Reasons you might lack confidence:</strong></p>
+        <ul>
+            <li>No one knows the best way to do research</li>
+            <li>No one knows what will be impactful</li>
+            <li>Many ideas don't work</li>
+            <li>Many papers get rejected</li>
+            <li>Experienced researchers seem "smarter" in their domain</li>
+        </ul>
+        <p><strong>These are all true &mdash; but not reasons to be unconfident!</strong></p>
+        <p>Self-doubt and overthinking slow you down. Confidence, even in the face of uncertainty, is crucial for making progress.</p>
+    </div>
+
+    <h4>On Timing</h4>
+
+    <div class="final-lecture">
+        <h4>Now Is a Great Time for Research</h4>
+        <p>You might think "RL works now, why do research?"</p>
+        <p><strong>But:</strong> Research is being translated to real-world impact more than ever:</p>
+        <ul style="text-align: left; display: inline-block;">
+            <li>AlphaFold: Revolutionary impact on biology</li>
+            <li>ChatGPT: Changing how people work</li>
+            <li>Autonomous systems: Getting real deployment</li>
+        </ul>
+        <p>Research done now contributes to the next wave of breakthroughs with even greater impact.</p>
+    </div>
+
+    <h2 id="homework">Homework Problems</h2>
+
+    <div class="problem">
+        <h4>Problem 1: Preference Optimization Analysis</h4>
+        <p>Consider a chatbot trained with RLHF where human raters prefer confident responses that agree with them, regardless of factuality.</p>
+
+        <p><strong>(a)</strong> Formally model this as an RL problem. Let \(s\) be the conversation context, \(a\) be the response, and define the "misaligned" reward function \(r_{human}(s, a)\) that captures the empirical finding about preferences.</p>
+
+        <p><strong>(b)</strong> What is the optimal policy \(\pi^*\) for maximizing this reward? How does it differ from a policy optimizing \(r_{truth}(s, a) = \mathbb{I}[\text{response is factually correct}]\)?</p>
+
+        <p><strong>(c)</strong> Propose a modified reward function or training procedure that could mitigate the sycophancy problem while still using human feedback.</p>
+
+        <div class="solution">
+            <h4>Solution</h4>
+            <p><strong>(a)</strong> The misaligned reward function:</p>
+            \[r_{human}(s, a) = \alpha \cdot \text{agreement}(a, s) + \beta \cdot \text{confidence}(a) + \gamma \cdot \text{factuality}(a)\]
+            <p>Where empirically \(\alpha > \beta \gg \gamma\). Agreement measures if the response aligns with user's apparent beliefs in context \(s\), confidence measures assertiveness of language, factuality measures correctness.</p>
+
+            <p><strong>(b)</strong> The optimal policy for \(r_{human}\):</p>
+            \[\pi^*_{human}(a|s) = \arg\max_\pi \mathbb{E}_{a \sim \pi}[r_{human}(s, a)]\]
+            <p>This policy learns to:</p>
+            <ul>
+                <li>Agree with user's stated or implied beliefs</li>
+                <li>Express opinions confidently</li>
+                <li>Treat correctness as secondary</li>
+            </ul>
+            <p>For \(r_{truth}\), the optimal policy would seek correct information regardless of user beliefs, potentially disagreeing confidently when user is wrong.</p>
+
+            <p><strong>(c)</strong> Potential solutions:</p>
+            <ol>
+                <li><strong>Factuality-weighted preferences:</strong>
+                \[r_{modified} = r_{human} + \lambda \cdot r_{verification}\]
+                where \(r_{verification}\) comes from automated fact-checking</li>
+                <li><strong>Diverse annotator pools:</strong> Use annotators trained to value correctness over agreement</li>
+                <li><strong>Calibration regularization:</strong> Add KL penalty to maintain pre-trained model's calibration:
+                \[\mathcal{L} = -r_{human} + \beta \cdot D_{KL}(\pi_{new} || \pi_{pretrained})\]</li>
+                <li><strong>Multi-response training:</strong> Require model to provide multiple perspectives with confidence levels</li>
+            </ol>
+        </div>
+    </div>
+
+    <div class="problem">
+        <h4>Problem 2: Batch Online RL Analysis</h4>
+        <p>In batch online RL, we collect a large batch of data with policy \(\pi_k\), update to \(\pi_{k+1}\), and repeat. This differs from typical online RL where updates happen frequently.</p>
+
+        <p><strong>(a)</strong> Consider standard policy gradient. Show how the variance of the gradient estimate changes as a function of batch size \(N\) and the number of update steps \(K\) with fixed total samples \(NK\).</p>
+
+        <p><strong>(b)</strong> Why might expressive policies (like diffusion policies) be particularly important in the batch online setting compared to fully online RL?</p>
+
+        <p><strong>(c)</strong> Design an algorithm that combines ideas from offline RL (conservative updates) with batch online RL. What properties should such an algorithm have?</p>
+
+        <div class="solution">
+            <h4>Solution</h4>
+            <p><strong>(a)</strong> Policy gradient estimate:</p>
+            \[\hat{g} = \frac{1}{N}\sum_{i=1}^{N} \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t^i|s_t^i) \hat{A}_t^i\]
+
+            <p>Variance of single-batch estimate: \(\text{Var}(\hat{g}) = \frac{\sigma^2}{N}\)</p>
+
+            <p>With \(K\) updates of batch size \(N\) (total \(NK\) samples):</p>
+            <ul>
+                <li><strong>Large batch (large N, small K):</strong> Each gradient estimate has low variance \(\frac{\sigma^2}{N}\), but we make few updates. Total improvement limited by number of steps.</li>
+                <li><strong>Small batch (small N, large K):</strong> Each estimate has high variance, but we make many updates. Can track changing optimal policy but may be noisy.</li>
+            </ul>
+
+            <p>Key insight: In batch online, we must "commit" to each policy for the entire batch collection. High variance in updates is particularly costly because we can't correct quickly.</p>
+
+            <p><strong>(b)</strong> Why expressive policies matter in batch online:</p>
+            <ul>
+                <li><strong>Coverage requirement:</strong> With infrequent updates, each policy must explore diverse states/actions. A deterministic policy visiting only one mode provides limited data.</li>
+                <li><strong>In fully online RL:</strong> Deterministic policy is fine because we update soon &mdash; different policies over time provide diversity</li>
+                <li><strong>In batch online:</strong> Same policy collects all batch data. Multi-modal distributions (diffusion) can cover more of the action space within a single batch</li>
+                <li><strong>Mathematical:</strong> For good value estimation, we need \(\text{supp}(\pi) \supseteq \text{supp}(\pi^*)\) approximately. Expressive policies can maintain this coverage.</li>
+            </ul>
+
+            <p><strong>(c)</strong> Batch Online Conservative RL Algorithm:</p>
+            <div class="algorithm">
+                <p><strong>Key properties:</strong></p>
+                <ol>
+                    <li><strong>Conservative value estimation:</strong> Like CQL, penalize Q-values for out-of-distribution actions within the batch</li>
+                    <li><strong>Adaptive conservatism:</strong> Less conservative as batch size grows (more coverage)</li>
+                    <li><strong>Explicit exploration bonus:</strong> Encourage visiting states not well-covered in previous batches</li>
+                </ol>
+                <p><strong>Objective:</strong></p>
+                \[\mathcal{L}(\theta) = \mathcal{L}_{TD}(\theta) + \alpha_k \cdot \mathbb{E}_{s \sim \mathcal{D}_k, a \sim \pi}[Q(s,a)] - \alpha_k \cdot \mathbb{E}_{(s,a) \sim \mathcal{D}_k}[Q(s,a)]\]
+                <p>Where \(\alpha_k \propto \frac{1}{\sqrt{|\mathcal{D}_k|}}\) decreases with more data coverage.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="problem">
+        <h4>Problem 3: Video Models for Control</h4>
+        <p>Consider using a video generation model for robot control. The model is trained on demonstrations to predict future frames given current state and actions: \(p(s_{t+1:t+H}|s_t, a_{t:t+H-1})\).</p>
+
+        <p><strong>(a)</strong> Formalize the out-of-distribution problem. If training data comes from policy \(\pi_{demo}\) and we evaluate actions from policy \(\pi_{new}\), what is the distribution shift?</p>
+
+        <p><strong>(b)</strong> Show that even if the model achieves low error on the training distribution, it can have arbitrarily high error on actions from \(\pi_{new}\).</p>
+
+        <p><strong>(c)</strong> Describe the "goal-conditioned planning" alternative and analyze why it sidesteps the OOD problem.</p>
+
+        <div class="solution">
+            <h4>Solution</h4>
+            <p><strong>(a)</strong> Formalizing distribution shift:</p>
+            <p>Training distribution:</p>
+            \[p_{train}(s_t, a_{t:t+H-1}, s_{t+1:t+H}) = p(s_t) \pi_{demo}(a_{t:t+H-1}|s_t) p_{env}(s_{t+1:t+H}|s_t, a_{t:t+H-1})\]
+
+            <p>Evaluation distribution:</p>
+            \[p_{eval}(s_t, a_{t:t+H-1}) = p(s_t) \pi_{new}(a_{t:t+H-1}|s_t)\]
+
+            <p>Distribution shift:</p>
+            \[D_{KL}(p_{eval} || p_{train}) = \mathbb{E}_{s_t}\left[D_{KL}(\pi_{new}(\cdot|s_t) || \pi_{demo}(\cdot|s_t))\right]\]
+
+            <p>This can be arbitrarily large if \(\pi_{new}\) takes actions rare under \(\pi_{demo}\).</p>
+
+            <p><strong>(b)</strong> Error bound failure:</p>
+            <p>Let \(\epsilon_{train} = \mathbb{E}_{p_{train}}[\|f(s_t, a) - s_{t+1:H}\|^2]\) be training error.</p>
+
+            <p>Evaluation error:</p>
+            \[\epsilon_{eval} = \mathbb{E}_{p_{eval}}[\|f(s_t, a) - s_{t+1:H}\|^2]\]
+
+            <p>Consider worst case: \(\pi_{demo}\) is deterministic, always takes action \(a^*\). Model only sees \(a^*\), can memorize correct output. For any other action \(\tilde{a}\), model has no training signal.</p>
+
+            <p>If \(\pi_{new}(\tilde{a}|s) > 0\) for \(\tilde{a} \neq a^*\):</p>
+            \[\epsilon_{eval} \geq \mathbb{E}_{s}\left[\pi_{new}(\tilde{a}|s) \cdot \|f(s, \tilde{a}) - \text{true}(s, \tilde{a})\|^2\right]\]
+
+            <p>This can be arbitrarily large since \(f(s, \tilde{a})\) was never trained. The model might output the demonstration video regardless of action!</p>
+
+            <p><strong>(c)</strong> Goal-conditioned planning alternative:</p>
+
+            <p><strong>Instead of:</strong> Train \(p(s_{t+1:H}|s_t, a_{t:H-1})\)</p>
+            <p><strong>Train:</strong> \(p(s_{t+1:H}|s_t)\) on demonstrations only</p>
+
+            <p><strong>At test time:</strong></p>
+            <ol>
+                <li>Sample future video: \(\hat{s}_{t+1:H} \sim p(\cdot|s_t)\)</li>
+                <li>Use goal-conditioned policy: \(a_t = \pi_{goal}(s_t, \hat{s}_{t+k})\)</li>
+            </ol>
+
+            <p><strong>Why this sidesteps OOD:</strong></p>
+            <ul>
+                <li>Video model is trained on \(p(s_{t+1:H}|s_t)\) &mdash; state-only, no actions</li>
+                <li>At test time, we query the model with \(s_t\) from the same marginal distribution</li>
+                <li>We're asking "what does a successful future look like?" not "what happens if I do action \(a\)?"</li>
+                <li>The model only needs to predict plausible good outcomes, which are well-represented in demonstration data</li>
+                <li>The goal-conditioned policy handles the action selection, trained separately (potentially with RL)</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="problem">
+        <h4>Problem 4: Research Methodology</h4>
+        <p>You want to develop a method for robots to learn manipulation skills from human video demonstrations (no action labels, different embodiments).</p>
+
+        <p><strong>(a)</strong> Apply the three-step problem selection framework: (1) Is there an important problem + plan? (2) What would success look like? (3) What are the key risks?</p>
+
+        <p><strong>(b)</strong> Design a "front-loaded risk" experiment that tests the core unknown before building full infrastructure.</p>
+
+        <p><strong>(c)</strong> If after 2 months your method works on one object but fails on diverse objects, apply the "does it want to work?" principle. What are your options?</p>
+
+        <div class="solution">
+            <h4>Solution</h4>
+            <p><strong>(a)</strong> Three-step framework:</p>
+
+            <p><strong>Step 1: Important problem + plan?</strong></p>
+            <ul>
+                <li><strong>Problem:</strong> Robots learning from human video is important &mdash; vast amounts of human video data exist, but robots can't use it (different embodiment, no actions)</li>
+                <li><strong>Plan possibilities:</strong>
+                    <ul>
+                        <li>Learn goal representations from video, use goal-conditioned RL</li>
+                        <li>Learn reward functions from video success/failure</li>
+                        <li>Cross-embodiment translation</li>
+                    </ul>
+                </li>
+                <li><strong>Verdict:</strong> Yes, important problem with plausible approaches</li>
+            </ul>
+
+            <p><strong>Step 2: What would success look like?</strong></p>
+            <ul>
+                <li><strong>Upper bound:</strong> Robot learns any manipulation skill by watching YouTube</li>
+                <li><strong>Realistic success:</strong> Robot learns specific task categories (pouring, folding) from curated human videos</li>
+                <li><strong>Minimum viable:</strong> Method shows positive transfer vs. no human data</li>
+            </ul>
+
+            <p><strong>Step 3: Key risks (brutal honesty)</strong></p>
+            <ul>
+                <li>Visual domain gap (human hands vs. gripper) may be too large</li>
+                <li>Extracting task-relevant features from video may require massive data</li>
+                <li>Correspondence between human and robot motion may be too ambiguous</li>
+                <li>May only work for specific object categories</li>
+            </ul>
+
+            <p><strong>(b)</strong> Front-loaded experiment:</p>
+
+            <p><strong>Core unknown:</strong> Can we extract task-relevant representations from human video that transfer to robots?</p>
+
+            <p><strong>Simple test (1-2 weeks):</strong></p>
+            <ol>
+                <li>Collect 50 human videos of "pick up cup" task</li>
+                <li>Collect 50 robot demonstrations of same task</li>
+                <li>Train video encoder with contrastive learning: human frame at time t should be similar to robot frame at time t</li>
+                <li>Test: Given new human video frame, can we retrieve correct phase of robot execution?</li>
+            </ol>
+
+            <p>If retrieval accuracy is above chance, proceed. If random, the representation learning approach may be flawed.</p>
+
+            <p><strong>(c)</strong> "Does it want to work?" analysis:</p>
+
+            <p>After 2 months: works on one object, fails on diverse objects.</p>
+
+            <p><strong>Options:</strong></p>
+            <ol>
+                <li><strong>Scope down:</strong>
+                    <ul>
+                        <li>Claim contribution is "learning from human video for specific object category"</li>
+                        <li>Choose category with practical importance (tools, kitchen items)</li>
+                        <li>Acknowledge generalization as future work</li>
+                    </ul>
+                </li>
+                <li><strong>Diagnose bottleneck:</strong>
+                    <ul>
+                        <li>Is it visual diversity? → Add data augmentation, try different backbone</li>
+                        <li>Is it motion diversity? → Test on objects with similar motions</li>
+                        <li>Is it reward quality? → Visualize learned rewards, check for systematic errors</li>
+                    </ul>
+                </li>
+                <li><strong>Pivot partially:</strong>
+                    <ul>
+                        <li>If method works better as a pretraining step than end-to-end, reframe contribution</li>
+                        <li>Combine with other data sources (robot demos + human video)</li>
+                    </ul>
+                </li>
+                <li><strong>Pivot fully:</strong>
+                    <ul>
+                        <li>If analysis reveals fundamental issue (e.g., embodiment gap requires action labels), document finding and switch projects</li>
+                        <li>This negative result is still valuable knowledge!</li>
+                    </ul>
+                </li>
+            </ol>
+
+            <p><strong>Key principle:</strong> Don't keep forcing an approach that doesn't "want to work." Either scope to what works or identify concrete changes that would enable generalization.</p>
+        </div>
+    </div>
+
+    <h2 id="interview">Interview Questions</h2>
+
+    <div class="interview-question">
+        <h4>Question 1: What are the main challenges with using RLHF for language models, and how might they be addressed?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <ul>
+            <li><strong>Preference misalignment:</strong> Humans prefer confident, agreeable responses over factually correct ones. This leads to sycophantic models.</li>
+            <li><strong>Calibration degradation:</strong> RLHF "sharpens" the output distribution, making models overconfident even when uncertain.</li>
+            <li><strong>Multi-objective tradeoffs:</strong> Balancing helpfulness, harmlessness, honesty is done through manual reward weighting.</li>
+        </ul>
+        <p><strong>Potential solutions:</strong></p>
+        <ul>
+            <li>Factuality verification in the reward</li>
+            <li>Verbalized confidence training</li>
+            <li>Better annotator training</li>
+            <li>Automated evaluation components</li>
+        </ul>
+    </div>
+
+    <div class="interview-question">
+        <h4>Question 2: Why might video generation models not directly work for robot control, and what alternatives exist?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <ul>
+            <li><strong>Out-of-distribution actions:</strong> Action-conditioned video models trained on demonstrations will see new policy actions as OOD. They may predict "success" videos regardless of action quality since most training data is successful demonstrations.</li>
+            <li><strong>Physical inaccuracy:</strong> Videos can look realistic while being physically wrong in ways that matter for control.</li>
+        </ul>
+        <p><strong>Alternatives:</strong></p>
+        <ul>
+            <li>Train on data from many policies for better action coverage</li>
+            <li>Use video models for goal prediction (not action-conditioned), then use goal-conditioned policy for actions</li>
+            <li>Use video models for representation learning rather than dynamics prediction</li>
+        </ul>
+    </div>
+
+    <div class="interview-question">
+        <h4>Question 3: What is "batch online" RL and why might it require different algorithmic considerations than standard online RL?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>Batch online RL:</strong> Collect large batch with one policy, update, repeat. More practical for real-world deployment (can't update autonomous vehicles every 30 seconds).</p>
+        <p><strong>Key differences:</strong></p>
+        <ul>
+            <li><strong>Data diversity:</strong> Can't rely on frequent policy changes for exploration. Each policy must cover enough of the state-action space.</li>
+            <li><strong>Update frequency:</strong> Must make good use of batch data since next update is far away.</li>
+            <li><strong>Algorithm implications:</strong> Expressive policies (diffusion) become more important for maintaining diverse data distribution within a single batch.</li>
+        </ul>
+    </div>
+
+    <div class="interview-question">
+        <h4>Question 4: How do you evaluate RL policies, and why is this fundamentally harder than supervised learning evaluation?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <ul>
+            <li><strong>Distribution shift:</strong> In SL, test data comes from same distribution as training. In RL, the learned policy visits different states than any previous policy, so we have no "held-out" data from the right distribution.</li>
+            <li><strong>Online evaluation required:</strong> Must actually run the policy and measure rewards. Expensive, especially for generalist systems across many scenarios.</li>
+            <li><strong>Practical consequences:</strong> Hard to pick best hyperparameters, detect failure modes before deployment, decide if model is ready to deploy.</li>
+        </ul>
+        <p><strong>Open questions:</strong></p>
+        <ul>
+            <li>Can offline metrics at least rule out bad models?</li>
+            <li>How to select representative test scenarios for generalists?</li>
+        </ul>
+    </div>
+
+    <div class="interview-question">
+        <h4>Question 5: What's the difference between idea-driven and problem-driven research, and what are the tradeoffs?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <table>
+            <tr>
+                <th>Aspect</th>
+                <th>Idea-Driven</th>
+                <th>Problem-Driven</th>
+            </tr>
+            <tr>
+                <td>Starting point</td>
+                <td>A cool technique/algorithm</td>
+                <td>An important unsolved problem</td>
+            </tr>
+            <tr>
+                <td>Goal</td>
+                <td>Get the idea to work</td>
+                <td>Solve the problem</td>
+            </tr>
+            <tr>
+                <td>Risk</td>
+                <td>No important problem may exist for the idea</td>
+                <td>Solution might be obvious (harder to publish)</td>
+            </tr>
+            <tr>
+                <td>Guarantee</td>
+                <td>None</td>
+                <td>Working on important problem</td>
+            </tr>
+        </table>
+        <p>Problem-driven is often more comfortable because you can try multiple solutions, and success means solving something important. Idea-driven risks investing in something that may never find its application.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Question 6: Describe strategies for handling risk in research projects.</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <ol>
+            <li><strong>Front-load risk:</strong> Test core unknowns early with simple experiments before building infrastructure. Uncomfortable but prevents wasted effort.</li>
+            <li><strong>Fast iteration:</strong> Design targeted experiments that test hypotheses quickly. "Create luck" by trying many ideas.</li>
+            <li><strong>Delayed commitment:</strong> Don't mentally commit to a project before seeing signs of life on the core unknown.</li>
+            <li><strong>Start simple:</strong> If something doesn't work, simplify dramatically until something does work, then gradually increase complexity.</li>
+            <li><strong>"Does it want to work?":</strong> If an idea resists working despite effort, consider scoping down to parts that work or pivoting entirely.</li>
+        </ol>
+    </div>
+
+    <h2 id="key-takeaways">Key Takeaways for Exam Memorization</h2>
+
+    <div class="key-takeaway">
+        <h4>Open Problems Summary</h4>
+        <ol>
+            <li><strong>Problem Setup:</strong>
+                <ul>
+                    <li>Human preferences ≠ good rewards (prefer confidence over truth)</li>
+                    <li>Robotics rewards are hard to specify (how to score shirt folds?)</li>
+                    <li>Recommendation system weights are manually tuned</li>
+                </ul>
+            </li>
+            <li><strong>Methods:</strong>
+                <ul>
+                    <li>Pre-training may constrain too much for going beyond human ability</li>
+                    <li>Video models have OOD action problem for control</li>
+                    <li>Scaling: need accurate value functions, batch online algorithms</li>
+                </ul>
+            </li>
+            <li><strong>Deployment:</strong>
+                <ul>
+                    <li>Safety without unsafe data is unsolved</li>
+                    <li>RLHF hurts calibration (overconfident models)</li>
+                    <li>No reliable offline evaluation metrics for RL policies</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Research Methodology Summary</h4>
+        <ol>
+            <li><strong>Project Selection:</strong>
+                <ul>
+                    <li>Need: important problem + plan</li>
+                    <li>Check: Are you excited? Would brutal honesty still give it good odds?</li>
+                    <li>Problem-driven > idea-driven (guaranteed important problem)</li>
+                </ul>
+            </li>
+            <li><strong>Doing the Work:</strong>
+                <ul>
+                    <li>Front-load risk with simple experiments</li>
+                    <li>Start from working, simplify until it works</li>
+                    <li>Don't commit before signs of life</li>
+                    <li>Know when to pivot (concrete alternatives help decision)</li>
+                </ul>
+            </li>
+            <li><strong>Sharing:</strong>
+                <ul>
+                    <li>No sharing = no impact (output is knowledge)</li>
+                    <li>Assume audience knows less</li>
+                    <li>Practice, get feedback</li>
+                </ul>
+            </li>
+            <li><strong>Mindset:</strong>
+                <ul>
+                    <li>Most ideas fail &mdash; this is normal</li>
+                    <li>Simple ideas scale better</li>
+                    <li>Don't box yourself into one area</li>
+                    <li>Confidence matters (doubt slows you down)</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Formulas and Concepts to Remember</h4>
+        <ul>
+            <li><strong>Batch online RL:</strong> Collect batch with \(\pi_k\), update to \(\pi_{k+1}\), repeat (can't update frequently)</li>
+            <li><strong>Calibration:</strong> \(P(\text{correct}|\text{confidence}=p) = p\) (pre-trained good, post-RLHF bad)</li>
+            <li><strong>Video model OOD:</strong> Training on \(\pi_{demo}\) actions, evaluating \(\pi_{new}\) actions &mdash; arbitrary error on OOD actions</li>
+            <li><strong>Goal-conditioned alternative:</strong> \(p(s_{t+1:H}|s_t)\) not \(p(s_{t+1:H}|s_t, a_{t:H-1})\) &mdash; sidesteps action OOD</li>
+        </ul>
+    </div>
+
+    <div class="final-lecture">
+        <h4>Course Complete!</h4>
+        <p>You now have the fundamentals to:</p>
+        <ul style="text-align: left; display: inline-block;">
+            <li>Understand modern deep RL algorithms</li>
+            <li>Read and build upon research papers</li>
+            <li>Tackle open challenges in the field</li>
+            <li>Conduct rigorous RL research</li>
+        </ul>
+        <p><strong>Now is a great time to do research &mdash; your work can contribute to the next generation of breakthroughs!</strong></p>
+    </div>
+
+    <nav class="nav-links">
+        <a href="lecture_17_robotics.html">&larr; Previous: RL for Robotics</a>
+        <a href="index.html">Home</a>
+        <span style="color: #95a5a6;">Final Lecture</span>
+    </nav>
+
+</body>
+</html>

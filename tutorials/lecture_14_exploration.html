@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 14: Exploration & Meta-Exploration - CS224R Deep Reinforcement Learning</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1 {
+            color: #1a5276;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            color: #2471a3;
+            margin-top: 40px;
+            border-left: 4px solid #3498db;
+            padding-left: 15px;
+        }
+        h3 {
+            color: #1a5276;
+            margin-top: 30px;
+        }
+        h4 {
+            color: #2874a6;
+            margin-top: 25px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 5px solid #3498db;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 5px solid #f1c40f;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 5px solid #e74c3c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 5px solid #1abc9c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .algorithm {
+            background-color: #f4ecf7;
+            border-left: 5px solid #9b59b6;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .example {
+            background-color: #eafaf1;
+            border-left: 5px solid #27ae60;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background-color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background-color: #3498db;
+            color: white;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .homework-problem {
+            background-color: #fff3e6;
+            border: 2px solid #e67e22;
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+        }
+        .solution {
+            background-color: #e6ffe6;
+            border: 1px solid #27ae60;
+            padding: 15px;
+            margin-top: 10px;
+            border-radius: 5px;
+        }
+        .interview-question {
+            background-color: #e6f3ff;
+            border: 2px solid #2980b9;
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+        }
+        code {
+            background-color: #f8f8f8;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.95em;
+            border: 1px solid #e0e0e0;
+        }
+        .quote {
+            font-style: italic;
+            border-left: 4px solid #95a5a6;
+            padding-left: 20px;
+            margin: 20px 0;
+            color: #555;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+        .toc {
+            background-color: #fff;
+            padding: 20px 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        .toc ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .toc > ul > li {
+            margin: 10px 0;
+        }
+        .toc ul ul {
+            padding-left: 25px;
+            margin-top: 5px;
+        }
+        .toc a {
+            color: #2471a3;
+            text-decoration: none;
+        }
+        .toc a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-links">
+        <a href="lecture_13_meta_rl.html">&larr; Previous: Meta-RL</a>
+        <a href="lecture_15_hierarchical_rl.html">Next: Hierarchical RL &rarr;</a>
+    </div>
+
+    <h1>Lecture 14: Exploration & Meta-Exploration</h1>
+
+    <div class="toc">
+        <h3>Table of Contents</h3>
+        <ul>
+            <li><a href="#exploration-problem">1. The Exploration Problem</a>
+                <ul>
+                    <li><a href="#what-is-exploration">1.1 What is Exploration?</a></li>
+                    <li><a href="#exploration-exploitation">1.2 Exploration vs. Exploitation Trade-off</a></li>
+                    <li><a href="#why-hard">1.3 Why is Exploration Hard?</a></li>
+                </ul>
+            </li>
+            <li><a href="#bandits">2. Exploration in Bandits</a>
+                <ul>
+                    <li><a href="#bandit-formulation">2.1 Multi-Armed Bandit Formulation</a></li>
+                    <li><a href="#regret">2.2 Regret: Measuring Exploration Quality</a></li>
+                    <li><a href="#ucb">2.3 Upper Confidence Bound (UCB)</a></li>
+                    <li><a href="#thompson">2.4 Thompson Sampling / Posterior Sampling</a></li>
+                </ul>
+            </li>
+            <li><a href="#large-mdps">3. Exploration in Large MDPs</a>
+                <ul>
+                    <li><a href="#intractability">3.1 Intractability of Scratch Exploration</a></li>
+                    <li><a href="#practical-exploration">3.2 Practical Approaches</a></li>
+                </ul>
+            </li>
+            <li><a href="#meta-exploration">4. Meta-Learning for Exploration</a>
+                <ul>
+                    <li><a href="#test-time-exploration">4.1 Why Test-Time Exploration?</a></li>
+                    <li><a href="#coupling-problem">4.2 The Coupling Problem</a></li>
+                    <li><a href="#alternative-strategies">4.3 Alternative Exploration Strategies</a></li>
+                    <li><a href="#dream">4.4 DREAM: Decoupled Exploration and Execution</a></li>
+                </ul>
+            </li>
+            <li><a href="#information-bottleneck">5. Variational Information Bottleneck</a>
+                <ul>
+                    <li><a href="#bottleneck-motivation">5.1 Motivation for Compression</a></li>
+                    <li><a href="#vib-mechanism">5.2 VIB Mechanism</a></li>
+                </ul>
+            </li>
+            <li><a href="#applications">6. Applications</a></li>
+            <li><a href="#homework">7. Homework Problems</a></li>
+            <li><a href="#takeaways">8. Key Takeaways</a></li>
+            <li><a href="#interview">9. Interview Questions</a></li>
+        </ul>
+    </div>
+
+    <h2 id="exploration-problem">1. The Exploration Problem</h2>
+
+    <h3 id="what-is-exploration">1.1 What is Exploration?</h3>
+
+    <p>The exploration problem lies at the heart of reinforcement learning. It addresses a fundamental question: <strong>how can an agent gather information about its environment efficiently enough to learn optimal behavior?</strong></p>
+
+    <div class="definition">
+        <strong>Definition (Exploration Problem):</strong> The exploration problem in RL has two complementary interpretations:
+        <ol>
+            <li><strong>Discovery perspective:</strong> How can an agent discover high-reward strategies that require a temporally extended sequence of complex behaviors that, individually, are not rewarding?</li>
+            <li><strong>Decision perspective:</strong> How can an agent decide whether to attempt new behaviors (to discover ones with higher reward) or continue doing the best thing it knows so far?</li>
+        </ol>
+    </div>
+
+    <div class="example">
+        <strong>The Montezuma's Revenge Problem:</strong>
+        <p>Consider the stark contrast in RL performance on Atari games:</p>
+        <ul>
+            <li><strong>Breakout:</strong> RL agents perform extremely well because rewards (points) are densely distributed throughout gameplay</li>
+            <li><strong>Montezuma's Revenge:</strong> RL agents struggle enormously because:
+                <ul>
+                    <li>Rewards are extremely sparse (getting a key, opening a door)</li>
+                    <li>Completing the game only weakly correlates with rewarding events</li>
+                    <li>Long sequences of actions are required before any reward signal</li>
+                    <li>The agent has no semantic understanding of sprites (skull = danger, key = useful)</li>
+                </ul>
+            </li>
+        </ul>
+    </div>
+
+    <div class="intuition">
+        <strong>Intuition - The Mao Analogy:</strong>
+        <p>Imagine playing the card game Mao, where you're not told the rules in advance. You only learn rules exist when you break them and receive a penalty. You must discover rules through trial and error, and the rules don't always make sense.</p>
+        <p>This is exactly what RL agents face: they don't know the rules of the environment, they only receive signals (rewards/penalties) that may be sparse and delayed, and they must figure out the underlying structure through experience.</p>
+        <p><em>"Imagine if your goal in life was to win 50 games of Mao... and you didn't know this in advance."</em></p>
+    </div>
+
+    <h3 id="exploration-exploitation">1.2 Exploration vs. Exploitation Trade-off</h3>
+
+    <div class="definition">
+        <strong>Definition (Exploration-Exploitation Trade-off):</strong>
+        <ul>
+            <li><strong>Exploitation:</strong> Taking actions that you know (from past experience) will yield high reward</li>
+            <li><strong>Exploration:</strong> Taking actions you haven't tried before, hoping to discover even higher rewards</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>Real-World Examples:</strong>
+        <table class="comparison-table">
+            <tr>
+                <th>Domain</th>
+                <th>Exploitation</th>
+                <th>Exploration</th>
+            </tr>
+            <tr>
+                <td>Restaurant Selection</td>
+                <td>Go to your favorite restaurant</td>
+                <td>Try a new restaurant</td>
+            </tr>
+            <tr>
+                <td>Online Ad Placement</td>
+                <td>Show the most successful ad</td>
+                <td>Show a different random ad</td>
+            </tr>
+            <tr>
+                <td>Oil Drilling</td>
+                <td>Drill at the best known location</td>
+                <td>Drill at a new location</td>
+            </tr>
+            <tr>
+                <td>Drug Discovery</td>
+                <td>Use the most effective known drug</td>
+                <td>Test a new experimental drug</td>
+            </tr>
+        </table>
+    </div>
+
+    <h3 id="why-hard">1.3 Why is Exploration Hard?</h3>
+
+    <p>The difficulty of exploration varies dramatically across different problem settings:</p>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Problem Type</th>
+            <th>Tractability</th>
+            <th>Optimal Algorithms</th>
+        </tr>
+        <tr>
+            <td>Multi-Armed Bandits (1-step stateless RL)</td>
+            <td>Theoretically tractable</td>
+            <td>UCB, Thompson Sampling</td>
+        </tr>
+        <tr>
+            <td>Contextual Bandits (1-step RL)</td>
+            <td>Tractable with good features</td>
+            <td>LinUCB, Contextual TS</td>
+        </tr>
+        <tr>
+            <td>Small Tabular MDPs</td>
+            <td>Tractable but expensive</td>
+            <td>R-MAX, E3</td>
+        </tr>
+        <tr>
+            <td>Large MDPs with known structure</td>
+            <td>Somewhat tractable</td>
+            <td>Feature-based methods</td>
+        </tr>
+        <tr>
+            <td>Large MDPs without known structure</td>
+            <td>Theoretically intractable</td>
+            <td>Heuristics required</td>
+        </tr>
+    </table>
+
+    <div class="warning">
+        <strong>Key Insight:</strong> Most interesting RL problems (robotics, games, LLMs) fall into the "large MDPs without known structure" category, where theoretical guarantees on exploration optimality are impossible. This is why exploration remains one of the central challenges in deep RL.
+    </div>
+
+    <h2 id="bandits">2. Exploration in Bandits</h2>
+
+    <h3 id="bandit-formulation">2.1 Multi-Armed Bandit Formulation</h3>
+
+    <p>Multi-armed bandits provide the simplest setting to study exploration rigorously. Understanding bandit algorithms gives crucial intuitions that inform exploration in more complex MDPs.</p>
+
+    <div class="definition">
+        <strong>Definition (Multi-Armed Bandit):</strong> A multi-armed bandit (MAB) is a special case of an MDP with:
+        <ul>
+            <li><strong>Horizon:</strong> One time step per episode (H = 1)</li>
+            <li><strong>State:</strong> No state (or equivalently, single state)</li>
+            <li><strong>Actions:</strong> K discrete actions (called "arms")</li>
+            <li><strong>Rewards:</strong> <em>Stochastic</em> - each arm \(a_i\) has an unknown reward distribution \(p(r | a_i)\)</li>
+        </ul>
+
+        <p>The agent repeatedly chooses an arm and receives a stochastic reward. The goal is to maximize cumulative reward over T episodes.</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Why "Multi-Armed Bandit"?</strong>
+        <p>The name comes from imagining a gambler facing multiple slot machines (one-armed bandits). Each machine has an unknown payout distribution. The gambler wants to maximize winnings by figuring out which machines are best while also playing good machines to accumulate rewards.</p>
+    </div>
+
+    <h3 id="regret">2.2 Regret: Measuring Exploration Quality</h3>
+
+    <p>To evaluate exploration algorithms, we need a principled metric. <strong>Regret</strong> captures how much reward we "lost" compared to always playing optimally.</p>
+
+    <div class="definition">
+        <strong>Definition (Regret):</strong> After T episodes of learning, regret is defined as:
+        $$\text{Regret}(T) = T \cdot \mathbb{E}[r(a^*)] - \sum_{t=1}^{T} r(a_t)$$
+
+        where:
+        <ul>
+            <li>\(a^* = \arg\max_a \mathbb{E}[r(a)]\) is the optimal arm</li>
+            <li>\(\mathbb{E}[r(a^*)]\) is the expected reward of the optimal arm</li>
+            <li>\(a_t\) is the arm actually chosen at episode \(t\)</li>
+            <li>\(r(a_t)\) is the reward received at episode \(t\)</li>
+        </ul>
+    </div>
+
+    <div class="intuition">
+        <strong>Interpreting Regret:</strong>
+        <ul>
+            <li><strong>Optimal behavior:</strong> Regret = 0 (always play \(a^*\))</li>
+            <li><strong>Random policy:</strong> Regret grows <em>linearly</em> with T (constant gap per step)</li>
+            <li><strong>Good exploration:</strong> Regret grows <em>sublinearly</em> - initially explores, then converges to exploitation</li>
+        </ul>
+
+        <p>The key insight: good exploration algorithms achieve \(\text{Regret}(T) = O(\sqrt{T})\) or \(O(\log T)\), meaning the per-step regret vanishes as \(t \to \infty\).</p>
+    </div>
+
+    <p>Regret curves tell us important stories about algorithm behavior:</p>
+
+    <ul>
+        <li><strong>Linear regret:</strong> Algorithm is not learning - constantly suboptimal</li>
+        <li><strong>Sublinear regret that flattens:</strong> Algorithm explores initially, then exploits - this is what we want!</li>
+        <li><strong>Logarithmic regret:</strong> Optimal - only \(O(\log T)\) total mistakes</li>
+    </ul>
+
+    <div class="warning">
+        <strong>Important:</strong> Regret is an <em>analysis tool</em>, not an optimization objective. We cannot compute regret during learning because we don't know \(a^*\). We use regret to theoretically characterize algorithms after the fact.
+    </div>
+
+    <h3 id="ucb">2.3 Upper Confidence Bound (UCB)</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Upper Confidence Bound (UCB)</strong>
+
+        <p><strong>Core Idea:</strong> "Optimism in the face of uncertainty" - assume unknown things are good until proven otherwise.</p>
+
+        <p>For each arm \(a\), maintain:</p>
+        <ul>
+            <li>\(\bar{r}_a\): empirical average reward from arm \(a\)</li>
+            <li>\(n_a\): number of times arm \(a\) has been pulled</li>
+            <li>\(\sigma_a\): uncertainty/confidence width for arm \(a\)</li>
+        </ul>
+
+        <p><strong>UCB Action Selection:</strong></p>
+        $$a_t = \arg\max_a \left[ \bar{r}_a + C \cdot \sigma_a \right]$$
+
+        <p>where \(C > 0\) is an exploration constant and:</p>
+        $$\sigma_a = \sqrt{\frac{\log t}{n_a}}$$
+
+        <p>This is the "confidence bonus" - high when we're uncertain (small \(n_a\)).</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Why UCB Works:</strong>
+        <ol>
+            <li><strong>Unvisited arms:</strong> If \(n_a = 0\), then \(\sigma_a \to \infty\), so UCB will select unvisited arms first</li>
+            <li><strong>Uncertain arms:</strong> Arms with few visits have high \(\sigma_a\), encouraging exploration</li>
+            <li><strong>Certain arms:</strong> As \(n_a\) grows, \(\sigma_a \to 0\), so selection converges to the greedy choice</li>
+            <li><strong>Balance:</strong> The term \(\bar{r}_a + C\sigma_a\) represents an "optimistic" estimate of the arm's true value</li>
+        </ol>
+    </div>
+
+    <p><strong>Theoretical Guarantee:</strong> UCB achieves regret:</p>
+    $$\text{Regret}(T) = O\left(\sqrt{KT \log T}\right)$$
+
+    <p>where \(K\) is the number of arms. This is near-optimal (optimal is \(O(\sqrt{KT})\)).</p>
+
+    <h3 id="thompson">2.4 Thompson Sampling / Posterior Sampling</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Thompson Sampling (Posterior Sampling)</strong>
+
+        <p><strong>Core Idea:</strong> Maintain a Bayesian posterior over the reward distributions, then act as if a sample from this posterior is correct.</p>
+
+        <p><strong>Setup:</strong></p>
+        <ul>
+            <li>Assume rewards for arm \(a_i\) follow distribution \(r(a_i) \sim p_{\psi_i}(r)\)</li>
+            <li>This defines a POMDP where the hidden state is \(s = [\psi_1, \ldots, \psi_K]\)</li>
+        </ul>
+
+        <p><strong>Algorithm:</strong></p>
+        <ol>
+            <li>Maintain belief \(\hat{p}(\psi_1, \ldots, \psi_K | \mathcal{D})\) from all data seen so far</li>
+            <li><strong>Sample:</strong> Draw \(\tilde{\psi}_1, \ldots, \tilde{\psi}_K \sim \hat{p}(\cdot | \mathcal{D})\)</li>
+            <li><strong>Act optimally for sample:</strong> \(a_t = \arg\max_a \mathbb{E}_{p_{\tilde{\psi}_a}}[r]\)</li>
+            <li>Observe reward, update posterior, repeat</li>
+        </ol>
+    </div>
+
+    <div class="example">
+        <strong>Concrete Example - Beta-Bernoulli Thompson Sampling:</strong>
+        <p>If each arm gives binary reward (success/failure):</p>
+        <ul>
+            <li>Prior: \(\psi_a \sim \text{Beta}(1, 1)\) (uniform)</li>
+            <li>After \(s_a\) successes and \(f_a\) failures on arm \(a\):</li>
+            <li>Posterior: \(\psi_a | \mathcal{D} \sim \text{Beta}(1 + s_a, 1 + f_a)\)</li>
+        </ul>
+        <p>To select an action:</p>
+        <ol>
+            <li>For each arm \(a\), sample \(\tilde{\psi}_a \sim \text{Beta}(1 + s_a, 1 + f_a)\)</li>
+            <li>Choose \(a_t = \arg\max_a \tilde{\psi}_a\)</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Why Thompson Sampling Works:</strong>
+        <ul>
+            <li><strong>Uncertain arms:</strong> Posterior is wide, so samples vary a lot &rarr; arm gets selected sometimes</li>
+            <li><strong>Certain bad arms:</strong> Posterior is concentrated on low values &rarr; rarely selected</li>
+            <li><strong>Certain good arms:</strong> Posterior is concentrated on high values &rarr; frequently selected</li>
+            <li><strong>Implicit exploration:</strong> Randomness in sampling naturally balances exploration and exploitation</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>UCB vs. Thompson Sampling:</strong>
+        <ul>
+            <li><strong>UCB:</strong> Deterministic, explicit exploration bonus, easier to analyze theoretically</li>
+            <li><strong>Thompson Sampling:</strong> Stochastic, implicit exploration via sampling, often better empirically but harder to analyze in general settings</li>
+        </ul>
+        <p>Both are widely used in industry for recommender systems, ad placement, A/B testing, and clinical trials.</p>
+    </div>
+
+    <h2 id="large-mdps">3. Exploration in Large MDPs</h2>
+
+    <h3 id="intractability">3.1 Intractability of Scratch Exploration</h3>
+
+    <p>While bandit algorithms provide elegant solutions for simple settings, exploration in large MDPs (like robotics or language models) presents fundamentally different challenges.</p>
+
+    <div class="warning">
+        <strong>Core Problem:</strong> Exploration from scratch in large MDPs is generally intractable.
+
+        <p>Consider training a language model from scratch using only RL signals (like user upvotes):</p>
+        <ul>
+            <li>The space of possible token sequences is astronomically large</li>
+            <li>Random exploration produces gibberish</li>
+            <li>The probability of randomly producing coherent, high-reward text is essentially zero</li>
+            <li>No amount of reward bonuses or uncertainty estimation can overcome this combinatorial explosion</li>
+        </ul>
+
+        <p>Similarly for robotics:</p>
+        <ul>
+            <li>Random motor commands don't produce useful behavior</li>
+            <li>The probability of randomly "exploring" into task-relevant state space is negligible</li>
+        </ul>
+    </div>
+
+    <h3 id="practical-exploration">3.2 Practical Approaches</h3>
+
+    <p>Given the intractability of scratch exploration, practical deep RL relies on alternative approaches:</p>
+
+    <div class="key-takeaway">
+        <strong>Practical Exploration Strategies for Large MDPs:</strong>
+
+        <ol>
+            <li><strong>Pre-trained base models:</strong>
+                <ul>
+                    <li>Start from models trained on large datasets (supervised or self-supervised)</li>
+                    <li>LLMs: Pre-train on text, then fine-tune with RL</li>
+                    <li>Robotics: Pre-train on demonstrations, then refine with RL</li>
+                </ul>
+            </li>
+            <li><strong>Demonstrations and imitation:</strong>
+                <ul>
+                    <li>Use expert demonstrations to initialize policy</li>
+                    <li>Provides bias toward high-reward regions of state space</li>
+                </ul>
+            </li>
+            <li><strong>Shaped rewards:</strong>
+                <ul>
+                    <li>Hand-coded dense rewards in simulation</li>
+                    <li>Single-step rewards from preferences (RLHF)</li>
+                    <li>Intermediate reward signals guide exploration</li>
+                </ul>
+            </li>
+        </ol>
+
+        <p><em>"These models are excellent at exploration!"</em> - Pre-trained models provide the crucial initialization that makes RL tractable in large MDPs.</p>
+    </div>
+
+    <h2 id="meta-exploration">4. Meta-Learning for Exploration</h2>
+
+    <h3 id="test-time-exploration">4.1 Why Test-Time Exploration?</h3>
+
+    <p>Even with good base models, some tasks inherently require exploration at test time - the agent must gather information to succeed.</p>
+
+    <div class="example">
+        <strong>Test-Time Exploration Scenarios:</strong>
+
+        <ul>
+            <li><strong>Partial observability:</strong> Finding ingredients in a kitchen - you can't start cooking without first opening drawers/cabinets to locate items</li>
+            <li><strong>LLM reasoning:</strong> Solving a complex problem may require exploring different solution strategies before committing to one</li>
+            <li><strong>New environments:</strong> A robot deployed in a new kitchen needs to learn where things are</li>
+        </ul>
+
+        <p>In all cases, the agent needs to <strong>learn how to explore</strong> - developing meta-strategies for information gathering.</p>
+    </div>
+
+    <h3 id="coupling-problem">4.2 The Coupling Problem</h3>
+
+    <p>If we try to learn exploration and exploitation end-to-end via meta-RL (as discussed in Lecture 13), we encounter a fundamental optimization challenge.</p>
+
+    <div class="definition">
+        <strong>Definition (Coupling Problem):</strong> When training meta-RL to jointly learn exploration and exploitation:
+
+        <ul>
+            <li><strong>Chicken:</strong> Cannot learn good <em>exploitation</em> without good exploration (won't discover what actions lead to reward)</li>
+            <li><strong>Egg:</strong> Cannot learn good <em>exploration</em> without good exploitation (no reward signal to reinforce exploration behavior)</li>
+        </ul>
+
+        <p>This creates a challenging credit assignment problem where both components depend on each other.</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Why End-to-End is Hard:</strong>
+        <p>Consider learning to find ingredients then cook a meal:</p>
+        <ul>
+            <li>If exploration is bad &rarr; ingredients never found &rarr; can't learn to cook &rarr; no reward signal</li>
+            <li>If cooking policy is bad &rarr; even with good ingredients &rarr; low reward &rarr; exploration not reinforced</li>
+        </ul>
+        <p>The optimization landscape has poor gradients - random initialization of either component prevents learning the other.</p>
+    </div>
+
+    <h3 id="alternative-strategies">4.3 Alternative Exploration Strategies</h3>
+
+    <p>Several approaches try to sidestep the coupling problem:</p>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Approach</th>
+            <th>Method</th>
+            <th>Pros</th>
+            <th>Cons</th>
+        </tr>
+        <tr>
+            <td><strong>Posterior Sampling (PEARL)</strong></td>
+            <td>Learn \(p(z), q(z|\mathcal{D}_{tr})\) and policy \(\pi(a|s,z)\). Sample \(z\) from posterior, act according to \(\pi(\cdot|s,z)\)</td>
+            <td>Principled Bayesian approach</td>
+            <td>May not learn optimal exploration</td>
+        </tr>
+        <tr>
+            <td><strong>Intrinsic Rewards (MAME)</strong></td>
+            <td>Add curiosity/novelty bonuses to encourage exploration</td>
+            <td>Simple to implement</td>
+            <td>Distracted by irrelevant novelty</td>
+        </tr>
+        <tr>
+            <td><strong>Model Prediction (MetaCURE)</strong></td>
+            <td>Learn dynamics \(f(s', r | s, a, \mathcal{D}_{train})\), explore to improve model</td>
+            <td>Principled information gain</td>
+            <td>Wasted effort on distractors (e.g., pictures on walls)</td>
+        </tr>
+    </table>
+
+    <div class="warning">
+        <strong>The Distractor Problem:</strong>
+        <p>Model-prediction approaches explore to improve dynamics/reward predictions. But in rich environments, this can lead to wasting exploration on task-irrelevant aspects:</p>
+        <ul>
+            <li>Learning dynamics of decorations on walls</li>
+            <li>Modeling visual features unrelated to the task</li>
+            <li>The agent doesn't know what's task-relevant until it can solve tasks</li>
+        </ul>
+    </div>
+
+    <h3 id="dream">4.4 DREAM: Decoupled Exploration and Execution</h3>
+
+    <p>DREAM (Decoupled Reward-free ExplorAtion and Execution in Meta-RL) achieves the best of both worlds: optimal exploration strategies with efficient optimization.</p>
+
+    <div class="algorithm">
+        <strong>Algorithm: DREAM</strong>
+
+        <p><strong>Key Insight:</strong> Decouple the exploration and execution objectives so neither depends on the other being well-trained.</p>
+
+        <p><strong>Training Phase:</strong></p>
+
+        <p><em>Component 1: Execution Policy with Task Representation</em></p>
+        <ol>
+            <li>Each task has identifier \(\mu_i\) (e.g., one-hot, or richer description)</li>
+            <li>Learn encoder \(F(\mu_i) \to z_i\) mapping task ID to latent representation</li>
+            <li>Learn execution policy \(\pi^{exec}(a | s, z_i)\)</li>
+            <li>Use variational information bottleneck on \(z_i\) to compress to task-relevant info only</li>
+            <li>Objective: Maximize reward + minimize \(D_{KL}(F(z|\mu_i) \| \mathcal{N}(0, I))\)</li>
+        </ol>
+
+        <p><em>Component 2: Exploration Policy with Task Identification</em></p>
+        <ol>
+            <li>Learn exploration policy \(\pi^{exp}(a | s)\)</li>
+            <li>Learn task identification model \(q(z_i | \mathcal{D}_{tr})\)</li>
+            <li>Reward for exploration = how well \(\mathcal{D}_{tr}\) allows prediction of \(z_i\)</li>
+            <li>Per-step reward: \(r_t = [\text{prediction error}]_{t-1} - [\text{prediction error}]_t\) (information gain)</li>
+        </ol>
+
+        <p><strong>Test Phase:</strong></p>
+        <ol>
+            <li>Run \(\pi^{exp}\) to collect exploration data \(\mathcal{D}_{tr}\)</li>
+            <li>Infer task: \(\hat{z} \sim q(z | \mathcal{D}_{tr})\)</li>
+            <li>Execute task: \(\pi^{exec}(a | s, \hat{z})\)</li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Why Decoupling Works:</strong>
+        <ul>
+            <li><strong>Execution doesn't need exploration:</strong> Policy is trained with ground-truth task ID \(\mu_i\), so it learns to solve tasks without needing to explore first</li>
+            <li><strong>Exploration doesn't need good execution:</strong> Exploration is rewarded for task identification, not task completion</li>
+            <li><strong>Information bottleneck removes distractors:</strong> Compressing \(z_i\) ensures we only explore for task-relevant information</li>
+        </ul>
+    </div>
+
+    <p><strong>Theoretical Properties:</strong></p>
+    <ul>
+        <li>Under mild assumptions, DREAM recovers optimal exploration strategy</li>
+        <li>Sample complexity comparison for a bandit-like meta-RL problem:
+            <ul>
+                <li><strong>End-to-end (RL²):</strong> \(O(|A|^2 \log |A|)\) samples</li>
+                <li><strong>DREAM:</strong> \(O(|A| \log |A|)\) samples</li>
+            </ul>
+        </li>
+        <li>Dramatic improvement as number of actions increases</li>
+    </ul>
+
+    <h2 id="information-bottleneck">5. Variational Information Bottleneck</h2>
+
+    <h3 id="bottleneck-motivation">5.1 Motivation for Compression</h3>
+
+    <p>A critical component of DREAM is the information bottleneck that compresses task representations. But why is compression necessary?</p>
+
+    <div class="example">
+        <strong>The Generalization Problem:</strong>
+        <p>Consider tasks distinguished by one-hot vectors:</p>
+        <ul>
+            <li>Task 1: Navigate to location (2, 3)</li>
+            <li>Task 2: Navigate to location (2, 4)</li>
+            <li>Task 3: Navigate to location (5, 1)</li>
+            <li>Task 4: Navigate to location (2, 3) but kitchen has blue walls</li>
+        </ul>
+        <p>With one-hot encoding, Tasks 1 and 4 are as different as Tasks 1 and 3, even though they require the same navigation! We want a representation where similar tasks have similar representations.</p>
+    </div>
+
+    <p>Additionally, if task IDs include irrelevant information (wall color, decorations), exploration will waste time learning about these irrelevant factors.</p>
+
+    <h3 id="vib-mechanism">5.2 VIB Mechanism</h3>
+
+    <div class="definition">
+        <strong>Variational Information Bottleneck (VIB):</strong>
+
+        <p>Given input \(\mu_i\) (task identifier), we want to learn representation \(z_i\) that:</p>
+        <ol>
+            <li>Contains enough information to solve the task</li>
+            <li>Discards irrelevant information</li>
+        </ol>
+
+        <p><strong>Mechanism:</strong></p>
+        <ol>
+            <li>Encoder outputs \(\bar{z}_i = F(\mu_i)\)</li>
+            <li>Add noise: \(z_i = \bar{z}_i + \epsilon\) where \(\epsilon \sim \mathcal{N}(0, I)\)</li>
+            <li>Use noisy \(z_i\) as input to policy \(\pi(a | s, z_i)\)</li>
+        </ol>
+
+        <p><strong>Training Objective:</strong></p>
+        $$\max_{\pi, F} \mathbb{E}\left[\sum_t r_t\right] - \beta \cdot D_{KL}(F(z | \mu_i) \| \mathcal{N}(0, I))$$
+    </div>
+
+    <div class="intuition">
+        <strong>Why This Works:</strong>
+        <ul>
+            <li><strong>Noise corrupts information:</strong> Adding Gaussian noise \(\epsilon\) means some information in \(\bar{z}_i\) will be lost</li>
+            <li><strong>KL penalty prevents magnitude increase:</strong> Without the KL term, the network could make \(\|\bar{z}_i\|\) huge so noise is negligible</li>
+            <li><strong>Only useful information survives:</strong> The network must choose what information to preserve in \(z_i\) given the noise and magnitude constraint</li>
+            <li><strong>Task-relevant info prioritized:</strong> Since reward depends on solving the task, the network preserves information needed for the task</li>
+        </ul>
+    </div>
+
+    <p>The KL divergence term can be computed in closed form when \(F(z | \mu_i)\) outputs a Gaussian:</p>
+
+    $$D_{KL}(\mathcal{N}(\bar{z}_i, I) \| \mathcal{N}(0, I)) = \frac{1}{2}\|\bar{z}_i\|^2$$
+
+    <p>So the regularization is simply an L2 penalty on the representation!</p>
+
+    <h2 id="applications">6. Applications</h2>
+
+    <div class="example">
+        <strong>Application: Automated Bug Finding in Student Code</strong>
+
+        <p>A compelling application of meta-exploration is automated grading of programming assignments.</p>
+
+        <p><strong>Problem:</strong></p>
+        <ul>
+            <li>Students create interactive programs (games like Breakout, Bounce)</li>
+            <li>TAs must play each game to find bugs - very time-consuming</li>
+            <li>Different student programs = different "tasks" with different bugs</li>
+        </ul>
+
+        <p><strong>Solution using DREAM:</strong></p>
+        <ul>
+            <li>Train exploration policy to discover distinguishing behaviors between student programs</li>
+            <li>Learned strategies: "What happens if ball hits goal?", "What if ball hits floor?", "What if ball hits wall?"</li>
+            <li>Each test reveals information about which bugs exist</li>
+        </ul>
+
+        <p><strong>Results (CS106A at Stanford):</strong></p>
+        <ul>
+            <li>44% faster grading</li>
+            <li>6% more accurate grading</li>
+            <li>TAs liked using it - continued using in subsequent quarters</li>
+        </ul>
+    </div>
+
+    <div class="example">
+        <strong>3D Visual Navigation Experiment:</strong>
+
+        <p><strong>Task:</strong> Navigate to object (key/block/ball) with color specified by a sign</p>
+        <p><strong>Challenge:</strong> Agent starts on other side of barrier, must walk around to read sign first</p>
+        <p><strong>Input:</strong> 80x60 RGB pixels</p>
+        <p><strong>Reward:</strong> Sparse binary</p>
+
+        <p><strong>Results:</strong></p>
+        <ul>
+            <li>End-to-end methods (RL², IMPORT, VariBAD): Fail due to coupling problem</li>
+            <li>Posterior sampling (PEARL upper bound): Better, but doesn't learn optimal exploration</li>
+            <li>DREAM: Learns to walk around barrier, read sign, then navigate to correct object</li>
+        </ul>
+    </div>
+
+    <h2 id="homework">7. Homework Problems</h2>
+
+    <div class="homework-problem">
+        <h4>Problem 1: UCB Analysis</h4>
+        <p>Consider a 2-armed bandit where arm 1 gives reward 0.3 deterministically and arm 2 gives reward drawn from Bernoulli(0.6).</p>
+
+        <p>(a) After pulling each arm once and observing rewards \(r_1 = 0.3\) and \(r_2 = 0\), compute the UCB scores for both arms using \(C = \sqrt{2}\) and \(t = 2\).</p>
+
+        <p>(b) Which arm will UCB select next? Explain why this makes sense despite arm 2 having shown lower reward.</p>
+
+        <p>(c) After 100 total pulls where arm 1 was pulled 30 times (average reward 0.3) and arm 2 was pulled 70 times (average reward 0.57), compute the UCB scores. Which arm will be selected?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) UCB score formula: \(\bar{r}_a + C\sqrt{\frac{\log t}{n_a}}\)</p>
+            <ul>
+                <li>Arm 1: \(0.3 + \sqrt{2} \cdot \sqrt{\frac{\log 2}{1}} = 0.3 + \sqrt{2} \cdot 0.833 = 0.3 + 1.178 = 1.478\)</li>
+                <li>Arm 2: \(0 + \sqrt{2} \cdot \sqrt{\frac{\log 2}{1}} = 0 + 1.178 = 1.178\)</li>
+            </ul>
+
+            <p>(b) UCB will select <strong>Arm 1</strong> (score 1.478 > 1.178).</p>
+            <p>This seems counterintuitive since arm 2 is actually better. However, UCB is optimistic about uncertain arms, and both arms have equal uncertainty (pulled once each). Given equal uncertainty, UCB prefers the one with higher observed reward. This is reasonable - we should exploit our best current estimate while uncertainty is equal.</p>
+
+            <p>(c) At \(t = 100\):</p>
+            <ul>
+                <li>Arm 1: \(0.3 + \sqrt{2} \cdot \sqrt{\frac{\log 100}{30}} = 0.3 + 1.414 \cdot \sqrt{\frac{4.605}{30}} = 0.3 + 1.414 \cdot 0.392 = 0.854\)</li>
+                <li>Arm 2: \(0.57 + \sqrt{2} \cdot \sqrt{\frac{\log 100}{70}} = 0.57 + 1.414 \cdot \sqrt{\frac{4.605}{70}} = 0.57 + 1.414 \cdot 0.256 = 0.932\)</li>
+            </ul>
+            <p>UCB selects <strong>Arm 2</strong>. Now that we have more data, the better arm (arm 2) has higher UCB score due to both higher average and relatively lower uncertainty.</p>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 2: Thompson Sampling Implementation</h4>
+        <p>You are implementing Thompson Sampling for a 3-armed Bernoulli bandit.</p>
+
+        <p>(a) After the following history: Arm 1 (3 successes, 2 failures), Arm 2 (1 success, 4 failures), Arm 3 (2 successes, 1 failure), write the posterior distribution for each arm.</p>
+
+        <p>(b) If samples from the posteriors yield \(\tilde{\theta}_1 = 0.55\), \(\tilde{\theta}_2 = 0.25\), \(\tilde{\theta}_3 = 0.70\), which arm does Thompson Sampling select?</p>
+
+        <p>(c) Explain intuitively why Thompson Sampling might sometimes select Arm 2 despite its poor performance.</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) With Beta(1,1) prior and Bernoulli likelihood, posterior after \(s\) successes and \(f\) failures is Beta(\(1+s\), \(1+f\)):</p>
+            <ul>
+                <li>Arm 1: \(\theta_1 | \mathcal{D} \sim \text{Beta}(4, 3)\) with mean \(\frac{4}{7} \approx 0.571\)</li>
+                <li>Arm 2: \(\theta_2 | \mathcal{D} \sim \text{Beta}(2, 5)\) with mean \(\frac{2}{7} \approx 0.286\)</li>
+                <li>Arm 3: \(\theta_3 | \mathcal{D} \sim \text{Beta}(3, 2)\) with mean \(\frac{3}{5} = 0.600\)</li>
+            </ul>
+
+            <p>(b) Thompson Sampling selects \(\arg\max_a \tilde{\theta}_a = \arg\max\{0.55, 0.25, 0.70\} = \)<strong>Arm 3</strong>.</p>
+
+            <p>(c) Thompson Sampling can select Arm 2 when the random sample \(\tilde{\theta}_2\) happens to be high. This occurs because:</p>
+            <ul>
+                <li>Beta(2, 5) has non-zero probability mass at high values (long tail)</li>
+                <li>With only 5 total observations, we're still uncertain about Arm 2's true probability</li>
+                <li>Occasionally sampling high values for Arm 2 provides exploration - we might discover it's actually better than current evidence suggests</li>
+            </ul>
+            <p>This is exactly the exploration mechanism of Thompson Sampling: uncertainty manifests as wide posteriors, which sometimes yield high samples, triggering exploration.</p>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 3: The Coupling Problem</h4>
+        <p>Consider a meta-RL problem where an agent must first find a key (in one of 4 locations), then open a door.</p>
+
+        <p>(a) Explain why end-to-end meta-RL training struggles with this task by describing the coupling problem in this specific context.</p>
+
+        <p>(b) How does DREAM decouple exploration from execution? What would be the exploration reward and execution reward in this setting?</p>
+
+        <p>(c) Suppose the tasks also vary in irrelevant ways (wall color, background music). How does the information bottleneck help?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Coupling Problem:</strong></p>
+            <ul>
+                <li><strong>Exploration depends on execution:</strong> If the agent doesn't know how to open doors, finding the key gives no reward. Random exploration of key locations yields no learning signal.</li>
+                <li><strong>Execution depends on exploration:</strong> If the agent doesn't explore to find the key, it can never reach the door-opening phase. The door-opening policy can't improve without the key.</li>
+                <li><strong>Result:</strong> Neither component can improve without the other being already good &rarr; stuck at poor local optimum where agent does nothing useful.</li>
+            </ul>
+
+            <p>(b) <strong>DREAM Decoupling:</strong></p>
+            <ul>
+                <li><strong>Task identifier \(\mu_i\):</strong> Encodes which of the 4 locations has the key</li>
+                <li><strong>Execution reward:</strong> Standard task reward (points for opening door), but policy \(\pi^{exec}(a|s, z_i)\) receives compressed task representation \(z_i\) directly &rarr; doesn't need to explore</li>
+                <li><strong>Exploration reward:</strong> How well the collected trajectory \(\mathcal{D}_{tr}\) allows prediction of \(z_i\). Per-step reward = reduction in prediction error (information gain about key location)</li>
+            </ul>
+            <p>Now exploration learns to check key locations (rewarded for information gain), while execution learns to open doors (rewarded for task completion), independently.</p>
+
+            <p>(c) <strong>Information Bottleneck:</strong></p>
+            <ul>
+                <li>Without bottleneck: \(z_i\) might encode wall color + key location + background music</li>
+                <li>Exploration would waste time "learning" about wall colors and music</li>
+                <li>With VIB: The KL penalty + noise forces \(z_i\) to only retain task-relevant information</li>
+                <li>Since wall color and music don't affect rewards, the compressed \(z_i\) only encodes key location</li>
+                <li>Exploration policy learns to only gather information about key location, ignoring distractors</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 4: Variational Information Bottleneck</h4>
+        <p>Consider the VIB objective: \(\max_{\pi, F} \mathbb{E}[\sum_t r_t] - \beta \cdot D_{KL}(F(z|\mu) \| \mathcal{N}(0, I))\)</p>
+
+        <p>(a) If \(F(z|\mu) = \mathcal{N}(\bar{z}, I)\), derive the KL divergence term in closed form.</p>
+
+        <p>(b) Explain what happens when \(\beta = 0\) vs. \(\beta \to \infty\).</p>
+
+        <p>(c) Why is adding noise necessary? What would happen if we only had the KL penalty without noise?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) For \(p = \mathcal{N}(\bar{z}, I)\) and \(q = \mathcal{N}(0, I)\):</p>
+            $$D_{KL}(p \| q) = \frac{1}{2}\left[\text{tr}(\Sigma_p) + \mu_p^T\mu_p - k - \log|\Sigma_p|\right]$$
+
+            <p>With \(\mu_p = \bar{z}\), \(\Sigma_p = I\), and dimension \(k\):</p>
+            $$D_{KL} = \frac{1}{2}\left[k + \|\bar{z}\|^2 - k - 0\right] = \frac{1}{2}\|\bar{z}\|^2$$
+
+            <p>So the VIB objective becomes: \(\max \mathbb{E}[\sum_t r_t] - \frac{\beta}{2}\|\bar{z}\|^2\), an L2 penalty on the representation!</p>
+
+            <p>(b) <strong>Effect of \(\beta\):</strong></p>
+            <ul>
+                <li><strong>\(\beta = 0\):</strong> No compression pressure. \(z\) can encode everything in \(\mu\), including irrelevant information. Good task performance but poor generalization and wasteful exploration.</li>
+                <li><strong>\(\beta \to \infty\):</strong> Maximum compression. Forces \(z \to 0\) for all tasks. All task-specific information is lost. Policy can't distinguish tasks &rarr; poor performance.</li>
+                <li><strong>Optimal \(\beta\):</strong> Balances compression with task performance. Retains only task-relevant information.</li>
+            </ul>
+
+            <p>(c) <strong>Why noise is necessary:</strong></p>
+            <ul>
+                <li><strong>Without noise:</strong> Even with KL penalty, the network could encode information in the precise decimal values of \(\bar{z}\)</li>
+                <li>For example, \(\bar{z} = 0.1234567\) could encode task ID 1234567 with small norm</li>
+                <li><strong>With noise:</strong> Information in \(\bar{z}\) gets corrupted by \(\epsilon \sim \mathcal{N}(0, I)\)</li>
+                <li>Only robust, high-magnitude features survive noise corruption</li>
+                <li>But KL penalty punishes high magnitude &rarr; network must choose what information is worth the "cost"</li>
+                <li>Together, noise + KL penalty create a true information bottleneck</li>
+            </ul>
+        </div>
+    </div>
+
+    <h2 id="takeaways">8. Key Takeaways</h2>
+
+    <div class="key-takeaway">
+        <h4>Exploration Fundamentals</h4>
+        <ul>
+            <li><strong>Exploration-exploitation trade-off</strong> is fundamental to RL: try new things vs. do what's known to work</li>
+            <li><strong>Regret</strong> measures exploration quality: sublinear regret means learning is happening</li>
+            <li><strong>Optimal exploration</strong> is theoretically tractable only in simple settings (bandits, small MDPs)</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Bandit Algorithms</h4>
+        <ul>
+            <li><strong>UCB:</strong> "Optimism in the face of uncertainty" - add bonus for uncertain actions</li>
+            <li><strong>Thompson Sampling:</strong> Sample from posterior, act as if sample is correct - implicit exploration through randomness</li>
+            <li>Both achieve near-optimal regret and are widely used in industry</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Large MDPs</h4>
+        <ul>
+            <li><strong>Scratch exploration is intractable</strong> in large state/action spaces (robotics, LLMs)</li>
+            <li><strong>Practical approaches:</strong> Pre-trained models, demonstrations, shaped rewards</li>
+            <li>Pre-training provides crucial initialization that makes RL tractable</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Meta-Exploration</h4>
+        <ul>
+            <li><strong>Coupling problem:</strong> End-to-end training of exploration + exploitation creates chicken-and-egg optimization challenge</li>
+            <li><strong>DREAM decouples objectives:</strong>
+                <ul>
+                    <li>Execution: maximize reward given task ID</li>
+                    <li>Exploration: maximize information about task (not reward)</li>
+                </ul>
+            </li>
+            <li><strong>Information bottleneck:</strong> Compresses task representation to focus on task-relevant features</li>
+            <li>DREAM achieves optimal exploration with efficient optimization</li>
+        </ul>
+    </div>
+
+    <h2 id="interview">9. Interview Questions</h2>
+
+    <div class="interview-question">
+        <h4>Q1: What is the exploration-exploitation trade-off and why is it fundamental to RL?</h4>
+        <p><strong>Strong Answer:</strong> The exploration-exploitation trade-off is the core tension in sequential decision-making: <strong>exploitation</strong> means taking actions known to yield high reward based on past experience, while <strong>exploration</strong> means trying new actions that might reveal even better strategies.</p>
+
+        <p>This is fundamental because:</p>
+        <ul>
+            <li>Pure exploitation (greedy) can get stuck in local optima - you never discover better options</li>
+            <li>Pure exploration (random) wastes samples on suboptimal actions - you never capitalize on knowledge</li>
+            <li>The optimal strategy depends on the horizon: explore more early, exploit more late</li>
+        </ul>
+
+        <p>In practice, this manifests everywhere: epsilon-greedy, UCB exploration bonuses, entropy regularization in actor-critic methods, and the structure of modern RL algorithms.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q2: Explain UCB and Thompson Sampling. When would you prefer one over the other?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>UCB (Upper Confidence Bound):</strong> Adds an optimistic bonus to uncertain actions: \(a = \arg\max_a [\bar{r}_a + C\sigma_a]\). Deterministic given the data. The intuition is "assume unknown = good until proven otherwise."</p>
+
+        <p><strong>Thompson Sampling:</strong> Maintains Bayesian posteriors over reward distributions, samples a "hypothesis" from posteriors, acts optimally for that hypothesis. Inherently stochastic. The intuition is "probability matching" - sample actions proportionally to their probability of being optimal.</p>
+
+        <p><strong>When to prefer:</strong></p>
+        <ul>
+            <li><strong>UCB:</strong> When you need theoretical guarantees, deterministic behavior, or simpler implementation</li>
+            <li><strong>Thompson Sampling:</strong> When you have good prior knowledge to encode, want better empirical performance, or when the posterior is naturally available (Bayesian models)</li>
+            <li>Thompson Sampling often performs better empirically but UCB is easier to analyze theoretically</li>
+        </ul>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q3: Why is exploration from scratch intractable in large MDPs like robotics or LLMs?</h4>
+        <p><strong>Strong Answer:</strong> In large MDPs, the state and action spaces are astronomically large, and rewards are typically sparse or delayed.</p>
+
+        <p><strong>The core issue:</strong> Random exploration has essentially zero probability of reaching rewarding states by chance. Consider an LLM:</p>
+        <ul>
+            <li>With vocabulary size 50K and sequence length 100, there are \(50000^{100}\) possible sequences</li>
+            <li>The probability of randomly generating coherent, rewarding text is effectively zero</li>
+            <li>No amount of exploration bonuses or uncertainty estimation can overcome this combinatorial explosion</li>
+        </ul>
+
+        <p><strong>Solutions:</strong></p>
+        <ul>
+            <li>Pre-trained models initialize the agent in a good region of policy space</li>
+            <li>Demonstrations provide direct examples of rewarding behavior</li>
+            <li>Shaped rewards provide intermediate signals to guide exploration</li>
+        </ul>
+        <p>The key insight is that exploration research for bandits doesn't directly transfer to deep RL - we need different tools.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q4: What is the coupling problem in meta-RL and how does DREAM address it?</h4>
+        <p><strong>Strong Answer:</strong> The coupling problem occurs when training meta-RL agents to both explore and exploit within episodes.</p>
+
+        <p><strong>The chicken-and-egg:</strong></p>
+        <ul>
+            <li>Learning to exploit requires good exploration (to discover what actions give reward)</li>
+            <li>Learning to explore requires good exploitation (to provide reward signal for exploration)</li>
+            <li>Neither can improve without the other &rarr; stuck at poor local optima</li>
+        </ul>
+
+        <p><strong>DREAM's solution - decouple objectives:</strong></p>
+        <ol>
+            <li><strong>Execution policy:</strong> Trained with ground-truth task ID \(\mu_i\). Learns to solve tasks without needing to explore. Objective: maximize reward.</li>
+            <li><strong>Exploration policy:</strong> Trained to enable task identification. Objective: collect data that predicts the task representation \(z_i\). Completely independent of task reward.</li>
+        </ol>
+
+        <p><strong>Why it works:</strong> Each component can now improve independently. Execution doesn't wait for exploration to be good (gets task ID directly). Exploration doesn't wait for execution to be good (reward is information gain, not task reward).</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q5: Explain the variational information bottleneck and its role in DREAM.</h4>
+        <p><strong>Strong Answer:</strong> The VIB compresses task representations to retain only task-relevant information.</p>
+
+        <p><strong>Mechanism:</strong></p>
+        <ol>
+            <li>Encoder maps task ID \(\mu_i\) to latent \(\bar{z}_i\)</li>
+            <li>Add Gaussian noise: \(z_i = \bar{z}_i + \epsilon\), \(\epsilon \sim \mathcal{N}(0, I)\)</li>
+            <li>KL penalty: minimize \(D_{KL}(\mathcal{N}(\bar{z}_i, I) \| \mathcal{N}(0, I)) = \frac{1}{2}\|\bar{z}_i\|^2\)</li>
+        </ol>
+
+        <p><strong>Why both noise and KL are needed:</strong></p>
+        <ul>
+            <li>Noise alone: Network could increase magnitude to overcome noise</li>
+            <li>KL alone: Network could encode arbitrary information in small-magnitude patterns</li>
+            <li>Together: Network must choose what information to preserve given both constraints</li>
+        </ul>
+
+        <p><strong>Role in DREAM:</strong></p>
+        <ul>
+            <li>Task IDs might contain irrelevant information (wall colors, decorations)</li>
+            <li>VIB forces \(z_i\) to contain only what's needed for rewards</li>
+            <li>Exploration policy learns to gather only task-relevant information (not distracted by irrelevant features)</li>
+            <li>Improves generalization to new tasks with different irrelevant features but similar task structure</li>
+        </ul>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q6: What is regret and why do we care about sublinear regret?</h4>
+        <p><strong>Strong Answer:</strong> Regret measures cumulative suboptimality: \(\text{Regret}(T) = T \cdot \mathbb{E}[r(a^*)] - \sum_{t=1}^T r(a_t)\)</p>
+
+        <p>It's the difference between what we could have earned (always playing optimal) versus what we actually earned.</p>
+
+        <p><strong>Why sublinear regret matters:</strong></p>
+        <ul>
+            <li><strong>Linear regret \(O(T)\):</strong> Constant per-step mistake. Algorithm isn't learning. Even after infinite time, each step is suboptimal on average.</li>
+            <li><strong>Sublinear regret \(O(\sqrt{T})\) or \(O(\log T)\):</strong> Per-step regret \(\frac{R(T)}{T} \to 0\) as \(T \to \infty\). Algorithm converges to optimal behavior. Mistakes become rare.</li>
+        </ul>
+
+        <p><strong>Interpretation:</strong> Sublinear regret means the algorithm is exploring efficiently - it spends some samples learning, but then capitalizes on that knowledge. The exploration "investment" pays off in long-run performance.</p>
+
+        <p>Good algorithms achieve \(O(\sqrt{KT})\) or \(O(\sqrt{KT \log T})\) regret for K-armed bandits, meaning exploration overhead grows slowly with horizon.</p>
+    </div>
+
+    <div class="nav-links">
+        <a href="lecture_13_meta_rl.html">&larr; Previous: Meta-RL</a>
+        <a href="lecture_15_hierarchical_rl.html">Next: Hierarchical RL &rarr;</a>
+    </div>
+
+    <footer style="text-align: center; margin-top: 40px; padding: 20px; border-top: 1px solid #ddd;">
+        <p>CS224R Deep Reinforcement Learning - Stanford University</p>
+        <p>Tutorial created for educational purposes</p>
+    </footer>
+</body>
+</html>

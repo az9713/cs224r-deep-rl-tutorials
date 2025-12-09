@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 10: RL for LLM Reasoning - CS224R Tutorial</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mhtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+            color: #333;
+        }
+        h1, h2, h3, h4 {
+            color: #2c3e50;
+        }
+        h1 {
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+        }
+        h2 {
+            border-bottom: 2px solid #bdc3c7;
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 4px solid #f1c40f;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 4px solid #27ae60;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .algorithm {
+            background-color: #f4ecf7;
+            border-left: 4px solid #9b59b6;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .example {
+            background-color: #fbeee6;
+            border-left: 4px solid #e67e22;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        code {
+            background-color: #ecf0f1;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Consolas', 'Courier New', monospace;
+        }
+        pre {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #bdc3c7;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .comparison-table {
+            margin: 20px 0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            padding: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-links">
+        <a href="lecture_09_rlhf.html">&larr; Previous: RLHF</a>
+        <a href="lecture_11_model_based_rl.html">Next: Model-Based RL &rarr;</a>
+    </div>
+
+    <h1>Lecture 10: Reinforcement Learning for LLM Reasoning</h1>
+    <p><strong>CS224R: Deep Reinforcement Learning - Stanford University, Spring 2025</strong></p>
+
+    <h2>Table of Contents</h2>
+    <ol>
+        <li><a href="#introduction">Introduction: Why RL for Reasoning?</a></li>
+        <li><a href="#problem">Problem Setup: Reasoning as an MDP</a></li>
+        <li><a href="#sft-limitations">Limitations of Supervised Fine-Tuning</a></li>
+        <li><a href="#rft">Rejection Fine-Tuning (RFT)</a></li>
+        <li><a href="#spurious">The Spurious Steps Problem</a></li>
+        <li><a href="#advantages">Per-Step Advantages and Credit Assignment</a></li>
+        <li><a href="#offline">Offline RL for Reasoning (Step-Level DPO)</a></li>
+        <li><a href="#online">Online RL for Reasoning</a></li>
+        <li><a href="#thinking">Modern "Thinking" Models</a></li>
+        <li><a href="#test-time">Test-Time Compute Scaling</a></li>
+        <li><a href="#homework">Homework Problems</a></li>
+        <li><a href="#takeaways">Key Takeaways</a></li>
+        <li><a href="#interview">Interview Questions</a></li>
+    </ol>
+
+    <h2 id="introduction">1. Introduction: Why RL for Reasoning?</h2>
+
+    <h3>1.1 The Reasoning Challenge</h3>
+
+    <p>Large Language Models have shown impressive capabilities, but complex reasoning (math, coding, scientific problems) remains challenging. Consider:</p>
+
+    <div class="example">
+        <strong>Example - AIME Problem:</strong>
+        <p>"Find the number of positive integers \(n \leq 600\) whose value can be uniquely determined when the values of \(\lfloor n/4 \rfloor\), \(\lfloor n/5 \rfloor\), and \(\lfloor n/6 \rfloor\) are given."</p>
+        <p>This requires systematic mathematical reasoning, not just pattern matching!</p>
+    </div>
+
+    <h3>1.2 Why Next-Token Prediction Falls Short</h3>
+
+    <p>Standard language model training minimizes:</p>
+    \[\mathcal{L}(\theta) = -\mathbb{E}_{(x,y) \sim \mathcal{D}}[\log p_\theta(y|x)]\]
+
+    <p>The learned model approximates the ground truth with an error that scales as:</p>
+    \[\|p_\theta - p^*\| \propto \frac{1}{\sqrt{|\mathcal{D}|}}\]
+
+    <div class="warning">
+        <strong>The Data Limitation:</strong>
+        <ul>
+            <li>High-quality reasoning data is scarce</li>
+            <li>Estimated to run out of high-quality internet text by 2028</li>
+            <li>Cannot reach human-expert level on hard problems with SFT alone</li>
+        </ul>
+    </div>
+
+    <h3>1.3 The Failure Mode</h3>
+
+    <p>Models trained with SFT on reasoning produce solutions that <em>look</em> correct but have flawed logic:</p>
+
+    <div class="example">
+        <strong>Typical LLM Failure:</strong>
+        <ul>
+            <li>Produces well-formatted mathematical notation</li>
+            <li>Uses appropriate terminology</li>
+            <li>But: Analyzes individual terms when it should consider the whole expression</li>
+            <li>And: "Asserts" its way out when stuck instead of backtracking</li>
+        </ul>
+        <p>The model doesn't realize it made a mistake and cannot correct itself!</p>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Key Learning Goals:</strong>
+        <ul>
+            <li>Understand how to formulate reasoning as an RL problem</li>
+            <li>Learn rejection fine-tuning and its limitations</li>
+            <li>Master per-step credit assignment via advantages</li>
+            <li>Understand modern "thinking" models (DeepSeek-R1, O-series)</li>
+        </ul>
+    </div>
+
+    <h2 id="problem">2. Problem Setup: Reasoning as an MDP</h2>
+
+    <h3>2.1 Formulating Reasoning as RL</h3>
+
+    <div class="definition">
+        <strong>Reasoning MDP:</strong>
+        <ul>
+            <li><strong>Initial State \(s_0\):</strong> The problem/question tokenized as a string</li>
+            <li><strong>Actions \(a_i\):</strong> Solution steps (sentences or logical blocks)</li>
+            <li><strong>States \(s_i\):</strong> Concatenation of problem + all previous steps: \(s_i = (s_0, a_0, \ldots, a_{i-1})\)</li>
+            <li><strong>Dynamics:</strong> Deterministic (just concatenation)</li>
+            <li><strong>Reward:</strong> Sparse, terminal reward:
+                \[r = \begin{cases} 1 & \text{if final answer is correct} \\ 0 & \text{otherwise} \end{cases}\]
+            </li>
+        </ul>
+    </div>
+
+    <div class="intuition">
+        <strong>Key Insight:</strong> This is a sparse-reward MDP with deterministic dynamics. The challenge is:
+        <ul>
+            <li>Actions are variable-length strings (infinitely many possible)</li>
+            <li>Reward only at the very end (hard credit assignment)</li>
+            <li>Must learn which steps lead to correct answers</li>
+        </ul>
+    </div>
+
+    <h3>2.2 Solution Structure</h3>
+
+    <p>A solution trace looks like:</p>
+    \[s_0 \xrightarrow{a_0} s_1 \xrightarrow{a_1} s_2 \xrightarrow{a_2} \cdots \xrightarrow{a_n} \text{Answer}\]
+
+    <p>where:</p>
+    <ul>
+        <li>\(s_0\) = Problem statement</li>
+        <li>\(a_i\) = Step \(i\) of the solution</li>
+        <li>\(s_{i+1} = \text{concat}(s_i, a_i)\) = State after step \(i\)</li>
+    </ul>
+
+    <h2 id="sft-limitations">3. Limitations of Supervised Fine-Tuning</h2>
+
+    <h3>3.1 Basic SFT Approach</h3>
+
+    <p>Supervised Fine-Tuning (SFT) trains on (question, oracle solution) pairs:</p>
+    \[\max_\theta \mathbb{E}_{(x, y) \sim \mathcal{D}}[\log p_\theta(y|x)]\]
+
+    <h3>3.2 Scaling Behavior</h3>
+
+    <p>Empirically, SFT shows slow scaling:</p>
+    \[\text{Test Error} \propto |\mathcal{D}|^{-\alpha} \quad \text{where } \alpha \approx 0.05 - 0.15\]
+
+    <div class="warning">
+        <strong>Very Slow Scaling:</strong> Ideally we want \(\alpha \approx 0.5\). With \(\alpha \approx 0.1\), we need 10x more data for a 1.25x reduction in error!
+    </div>
+
+    <h2 id="rft">4. Rejection Fine-Tuning (RFT)</h2>
+
+    <h3>4.1 Core Idea</h3>
+
+    <p>Instead of using human-written solutions, use <strong>self-generated correct solutions</strong>:</p>
+
+    <div class="algorithm">
+        <strong>Algorithm: Rejection Fine-Tuning (RFT)</strong>
+        <ol>
+            <li><strong>For</strong> iteration \(t = 1, \ldots, T\):
+                <ul>
+                    <li><strong>Sample:</strong> Generate \(n\) solutions \(\{y_1, \ldots, y_n\}\) from current policy \(\pi_\theta\) for each question \(x\)</li>
+                    <li><strong>Filter:</strong> Keep only correct solutions:
+                        \[\tilde{\mathcal{S}} = \{y_j \mid r(x, y_j) = 1\}\]
+                    </li>
+                    <li><strong>Train:</strong> Do SFT on filtered solutions \(\tilde{\mathcal{S}}\)</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <div class="intuition">
+        <strong>Why RFT Helps:</strong>
+        <ul>
+            <li>Uses <em>on-policy</em> data (from current model)</li>
+            <li>Only needs correct final answers, not human-written solutions</li>
+            <li>Can generate many solutions per question cheaply</li>
+        </ul>
+    </div>
+
+    <h3>4.2 RFT Results</h3>
+
+    <p>RFT provides approximately <strong>2x data efficiency</strong> over SFT:</p>
+    <ul>
+        <li>Same test error with half as many questions</li>
+        <li>Or better performance with same data</li>
+    </ul>
+
+    <h3>4.3 The RFT Limitation</h3>
+
+    <div class="warning">
+        <strong>Diminishing Returns:</strong> If you keep scaling up the number of correct solutions per question (\(|\tilde{\mathcal{S}}|\)):
+        <ul>
+            <li>Initially: Error goes down</li>
+            <li>Eventually: Error plateaus or even <em>increases!</em></li>
+        </ul>
+        <p>Why? <strong>Spurious steps</strong> accumulate in self-generated data.</p>
+    </div>
+
+    <h2 id="spurious">5. The Spurious Steps Problem</h2>
+
+    <h3>5.1 What Are Spurious Steps?</h3>
+
+    <div class="definition">
+        <strong>Spurious Step:</strong> A step in a solution that is incorrect or irrelevant, but doesn't prevent the model from reaching the correct answer on that particular problem.
+    </div>
+
+    <div class="example">
+        <strong>Example:</strong>
+        <p>Problem: "What is \(100 \div 2\)?"</p>
+        <p>Spurious solution:</p>
+        <ol>
+            <li>"\(100 \times 2 = 200\)" (incorrect step)</li>
+            <li>"\(100 \div 2 = 50\)" (correct answer anyway)</li>
+        </ol>
+        <p>The model "recovered" but learned a bad pattern!</p>
+    </div>
+
+    <h3>5.2 Why Spurious Steps Are Harmful</h3>
+
+    <div class="intuition">
+        <strong>The Problem:</strong>
+        <ul>
+            <li>On <em>training</em> questions: Model can sometimes recover from bad steps</li>
+            <li>On <em>test</em> questions: These bad patterns cause failures</li>
+            <li>Similar to "causal confusion" in imitation learning</li>
+        </ul>
+    </div>
+
+    <p>As you generate more solutions and train on them, spurious steps accumulate:</p>
+    <ul>
+        <li>Model learns to sometimes make mistakes</li>
+        <li>Mistakes get reinforced because they didn't prevent correct answers on training data</li>
+        <li>But they cause failures on new problems</li>
+    </ul>
+
+    <h2 id="advantages">6. Per-Step Advantages and Credit Assignment</h2>
+
+    <h3>6.1 The Key Insight</h3>
+
+    <p>To identify spurious steps, we need <strong>per-step credit assignment</strong>. The idea: evaluate how much each step contributes to eventual success.</p>
+
+    <h3>6.2 Estimating Step Quality via Rollouts</h3>
+
+    <div class="algorithm">
+        <strong>Estimating Step Advantages:</strong>
+        <ol>
+            <li>Take a solution prefix: \((s_0, a_0, \ldots, a_{i-1})\)</li>
+            <li>Do multiple rollouts from this prefix using a <strong>rollout policy</strong> \(\tilde{\pi}\)</li>
+            <li>Count success rate of rollouts</li>
+            <li>This estimates the <strong>Q-value</strong> at that state!</li>
+        </ol>
+    </div>
+
+    <div class="definition">
+        <strong>Q-Function for Reasoning:</strong>
+        \[Q^{\tilde{\pi}}(s_i, a_i) = \mathbb{E}_{\tilde{\pi}}\left[r \mid s_i, a_i\right]\]
+        <p>where \(r \in \{0, 1\}\) is the final outcome. This is just the expected success rate from this state-action.</p>
+    </div>
+
+    <h3>6.3 Computing Advantages</h3>
+
+    <p>In this deterministic-dynamics MDP, the advantage is:</p>
+
+    <div class="definition">
+        <strong>Step Advantage:</strong>
+        \[A(s_i, a_i) = Q(s_i, a_i) - Q(s_{i-1}, a_{i-1})\]
+        <p>This measures: "Did this step help or hurt our chances of success?"</p>
+    </div>
+
+    <div class="intuition">
+        <strong>Interpreting Advantages:</strong>
+        <ul>
+            <li>\(A > 0\): This step <em>increased</em> probability of success → Good step</li>
+            <li>\(A < 0\): This step <em>decreased</em> probability of success → Bad/spurious step</li>
+            <li>\(A \approx 0\): Neutral step</li>
+        </ul>
+    </div>
+
+    <h3>6.4 Using Advantages for Filtering</h3>
+
+    <div class="algorithm">
+        <strong>Algorithm: Advantage-Filtered RFT</strong>
+        <ol>
+            <li>Sample solutions from \(\pi_\theta\)</li>
+            <li>For each step, compute advantage via rollouts</li>
+            <li>Only include steps with \(A(s_i, a_i) > 0\) in training data</li>
+            <li>Train policy to produce these steps (conditioned on their prefixes)</li>
+        </ol>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Key Insight:</strong> We're not training to produce entire trajectories. We're training to produce <em>good steps given prefixes</em>:
+        \[\max_\theta \mathbb{E}[\log \pi_\theta(a_i | s_i)] \quad \text{for steps where } A(s_i, a_i) > 0\]
+    </div>
+
+    <h2 id="offline">7. Offline RL for Reasoning (Step-Level DPO)</h2>
+
+    <h3>7.1 From Filtering to DPO</h3>
+
+    <p>Instead of just filtering, we can construct <strong>preference pairs</strong> for DPO:</p>
+
+    <div class="algorithm">
+        <strong>Algorithm: Step-Level DPO for Reasoning</strong>
+        <ol>
+            <li>Sample a solution from base model \(\pi_\theta\)</li>
+            <li>For each step, do rollouts from that prefix</li>
+            <li><strong>Construct preference pairs:</strong>
+                <ul>
+                    <li>\(y_w\) = prefix + successful rollout continuation</li>
+                    <li>\(y_l\) = prefix + original (possibly failed) continuation</li>
+                </ul>
+            </li>
+            <li>Train with DPO loss on these pairs</li>
+        </ol>
+    </div>
+
+    <h3>7.2 Visualization</h3>
+
+    <p>Given an incorrect solution from the base model:</p>
+    <ul>
+        <li>Find the prefix where things are still OK</li>
+        <li>The model's continuation leads to failure</li>
+        <li>A rollout from \(\tilde{\pi}\) leads to success</li>
+        <li>Create preference pair: (prefix + success) &gt; (prefix + failure)</li>
+    </ul>
+
+    <h3>7.3 Results: 8x Data Efficiency</h3>
+
+    <div class="key-takeaway">
+        <strong>Key Result:</strong> Step-level offline RL (DPO with rollouts) achieves the same test error as SFT with <strong>8x fewer questions</strong>!
+        <ul>
+            <li>RFT alone: 2x improvement over SFT</li>
+            <li>Step-level DPO: 8x improvement over SFT</li>
+        </ul>
+    </div>
+
+    <h2 id="online">8. Online RL for Reasoning</h2>
+
+    <h3>8.1 Basic Online RL</h3>
+
+    <p>The simplest approach: policy gradients with 0/1 reward.</p>
+
+    <div class="algorithm">
+        <strong>Algorithm: REINFORCE for Reasoning</strong>
+        <ol>
+            <li>Sample solution \(y \sim \pi_\theta(\cdot|x)\)</li>
+            <li>Compute reward: \(r(x, y) \in \{0, 1\}\)</li>
+            <li>Update: \(\theta \leftarrow \theta + \alpha \nabla_\theta \log \pi_\theta(y|x) \cdot r(x, y)\)</li>
+        </ol>
+    </div>
+
+    <p>Can also use PPO, GRPO (PPO variant used by DeepSeek), etc.</p>
+
+    <h3>8.2 Dense Rewards with Process Reward Models</h3>
+
+    <p>Instead of sparse 0/1 rewards, use <strong>per-step rewards</strong>:</p>
+
+    <div class="definition">
+        <strong>Process Reward Model (PRM):</strong> A neural network that predicts the advantage or value for each step:
+        \[\hat{A}(s_i, a_i) \approx A^{\tilde{\pi}}(s_i, a_i)\]
+    </div>
+
+    <div class="algorithm">
+        <strong>Algorithm: Process Advantage Verifiers (PAVs)</strong>
+        <ol>
+            <li>Train a PRM to predict step advantages (using rollout-based labels)</li>
+            <li>Use PRM predictions as dense reward in RL:
+                \[r_{\text{dense}} = \sum_i \hat{A}(s_i, a_i) + r_{\text{outcome}}\]
+            </li>
+            <li>Train policy with this dense reward</li>
+        </ol>
+    </div>
+
+    <h3>8.3 Dense Reward Results</h3>
+
+    <p>Using process advantage verifiers (dense rewards) achieves:</p>
+    <ul>
+        <li><strong>5-6x sample efficiency</strong> over outcome-only RL</li>
+        <li><strong>6-7% absolute improvement</strong> in accuracy</li>
+        <li>Better exploration on hard questions</li>
+    </ul>
+
+    <h2 id="thinking">9. Modern "Thinking" Models</h2>
+
+    <h3>9.1 What Are Thinking Models?</h3>
+
+    <p>Recent models (DeepSeek-R1, OpenAI O-series, Kimi K1.5) exhibit new capabilities:</p>
+    <ul>
+        <li><strong>Extended reasoning:</strong> Produce much longer solution traces</li>
+        <li><strong>Self-verification:</strong> Check their own answers</li>
+        <li><strong>Backtracking:</strong> Recognize mistakes and try alternative approaches</li>
+        <li><strong>Planning:</strong> Break down problems into subproblems</li>
+    </ul>
+
+    <h3>9.2 What Changed?</h3>
+
+    <div class="key-takeaway">
+        <strong>Two Key Changes:</strong>
+        <ol>
+            <li><strong>Better "macro actions":</strong> Base models can now perform meta-strategies (verify, backtrack, plan) as single steps</li>
+            <li><strong>Increased token budget:</strong> Models are allowed to produce much longer responses during RL training</li>
+        </ol>
+        <p>The RL algorithms are essentially the same (GRPO, policy gradients)!</p>
+    </div>
+
+    <h3>9.3 Training Recipe for Thinking Models</h3>
+
+    <div class="algorithm">
+        <strong>Training Thinking Models:</strong>
+        <ol>
+            <li>Start with a model capable of basic meta-strategies</li>
+            <li>Train with online RL (GRPO or similar)</li>
+            <li>Reward: Correctness of final answer</li>
+            <li>Key: Allow very long responses (much more tokens than typical)</li>
+            <li>RL amplifies good behaviors (verification, backtracking)</li>
+        </ol>
+    </div>
+
+    <h3>9.4 Length Amplification</h3>
+
+    <div class="intuition">
+        <strong>Interesting Finding:</strong> RL training naturally increases solution length!
+        <ul>
+            <li>Longer solutions have more opportunities to verify and correct</li>
+            <li>RL discovers that "thinking more" leads to higher rewards</li>
+            <li>This is an emergent behavior, not explicitly designed</li>
+        </ul>
+    </div>
+
+    <h2 id="test-time">10. Test-Time Compute Scaling</h2>
+
+    <h3>10.1 A New Paradigm</h3>
+
+    <p>Traditional scaling: Make the model bigger (more parameters). New approach: Let the model <em>think longer</em> (more tokens at test time).</p>
+
+    <div class="definition">
+        <strong>Test-Time Compute Scaling:</strong> Instead of:
+        \[y = \text{Model}(x)\]
+        We have:
+        \[y = \text{Model}(x, \text{compute budget})\]
+        where the model can use its compute budget for extended reasoning.
+    </div>
+
+    <h3>10.2 Results</h3>
+
+    <p>Test-time scaling has proven remarkably effective:</p>
+    <ul>
+        <li>DeepSeek-R1, O3, O4-mini top leaderboards on AIME, MATH, etc.</li>
+        <li>Can match or exceed larger models by thinking longer</li>
+        <li>Opens new trade-off: train-time compute vs test-time compute</li>
+    </ul>
+
+    <h2 id="homework">11. Homework Problems</h2>
+
+    <h3>Problem 1: Reasoning MDP</h3>
+    <p>Consider a simple reasoning problem with 3 possible steps and binary outcomes.</p>
+    <p>(a) Draw the MDP structure for a 3-step solution process.</p>
+    <p>(b) Why is credit assignment difficult with only terminal rewards?</p>
+    <p>(c) How do rollouts help estimate step quality?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) MDP: \(s_0 \xrightarrow{a_0} s_1 \xrightarrow{a_1} s_2 \xrightarrow{a_2} \text{Answer} \rightarrow r \in \{0,1\}\)</p>
+        <p>States are concatenations: \(s_1 = (s_0, a_0)\), \(s_2 = (s_0, a_0, a_1)\)</p>
+        <p>(b) With only terminal reward, a policy gradient treats all steps equally. If a trace succeeds, all steps get credit; if it fails, all are blamed. But maybe only step 2 was bad!</p>
+        <p>(c) Rollouts estimate Q-values: From prefix \((s_0, a_0, a_1)\), we complete the solution multiple times. Success rate estimates \(Q(s_2, a_2)\). Comparing to \(Q(s_1, a_1)\) gives the advantage of step 2.</p>
+    </div>
+
+    <h3>Problem 2: RFT vs Advantage Filtering</h3>
+    <p>Explain the difference between:</p>
+    <p>(a) Standard RFT: Filter to correct solutions, train on all</p>
+    <p>(b) Advantage-filtered RFT: Filter to correct steps, train on those</p>
+    <p>When does advantage filtering help?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>(a) <strong>Standard RFT:</strong> Keep entire solutions that reach correct answer. Train model to produce these solutions end-to-end. Problem: May include spurious steps that happened not to matter for that particular problem.</p>
+        <p>(b) <strong>Advantage-filtered RFT:</strong> Evaluate each step individually via rollouts. Only keep steps with positive advantage (steps that increase success probability). Train model to produce these specific steps given their prefixes.</p>
+        <p><strong>Advantage filtering helps when:</strong></p>
+        <ul>
+            <li>Self-generated solutions contain spurious steps</li>
+            <li>You're training on many solutions per question (spurious steps accumulate)</li>
+            <li>Test problems require precise reasoning (spurious steps cause failures)</li>
+        </ul>
+    </div>
+
+    <h3>Problem 3: Process Reward Models</h3>
+    <p>What is the difference between an Outcome Reward Model (ORM) and a Process Reward Model (PRM)?</p>
+    <p>How are PRMs related to Q-functions?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p><strong>ORM:</strong> Predicts a single score for the entire solution: \(R_{\text{ORM}}(x, y) \in [0, 1]\)</p>
+        <p><strong>PRM:</strong> Predicts a score for each step: \(R_{\text{PRM}}(s_i, a_i) \in [0, 1]\) for all steps in the solution</p>
+        <p><strong>Relation to Q-functions:</strong></p>
+        <ul>
+            <li>A PRM trained on rollout success rates approximates \(Q^{\tilde{\pi}}(s_i, a_i)\)</li>
+            <li>Difference between consecutive PRM scores approximates the advantage</li>
+            <li>ORMs are like Q-values at the final state; PRMs give Q-values at every state</li>
+        </ul>
+    </div>
+
+    <h3>Problem 4: Thinking Model Analysis</h3>
+    <p>Why do thinking models produce longer solutions? Is this explicitly trained?</p>
+
+    <div class="key-takeaway">
+        <strong>Solution:</strong>
+        <p>Thinking models produce longer solutions as an <strong>emergent behavior</strong> from RL training, not explicit supervision:</p>
+        <ul>
+            <li>RL reward is based on correctness only</li>
+            <li>Models discover that longer solutions with verification/backtracking achieve higher rewards</li>
+            <li>Length is not directly rewarded but emerges as a useful strategy</li>
+        </ul>
+        <p><strong>Why longer helps:</strong></p>
+        <ul>
+            <li>More opportunities to catch and fix mistakes</li>
+            <li>Can try multiple approaches and pick the best</li>
+            <li>Self-verification reduces error rate</li>
+        </ul>
+        <p>This is analogous to how humans benefit from "thinking carefully" on hard problems.</p>
+    </div>
+
+    <h2 id="takeaways">12. Key Takeaways</h2>
+
+    <div class="key-takeaway">
+        <strong>Must-Know Concepts for Exams:</strong>
+
+        <h4>1. Reasoning as an MDP</h4>
+        <ul>
+            <li>State = problem + solution prefix</li>
+            <li>Action = next step</li>
+            <li>Reward = sparse 0/1 at end</li>
+        </ul>
+
+        <h4>2. Rejection Fine-Tuning (RFT)</h4>
+        <p>Sample many solutions, filter to correct ones, train on them. ~2x more efficient than SFT.</p>
+
+        <h4>3. Spurious Steps Problem</h4>
+        <p>Steps that are wrong but don't affect answer on training data. Cause failures on test data.</p>
+
+        <h4>4. Per-Step Advantages</h4>
+        \[A(s_i, a_i) = Q(s_i, a_i) - Q(s_{i-1}, a_{i-1})\]
+        <p>Estimated via rollouts. Positive = good step, Negative = bad step.</p>
+
+        <h4>5. Data Efficiency Improvements</h4>
+        <ul>
+            <li>SFT: Baseline</li>
+            <li>RFT: 2x improvement</li>
+            <li>Step-level DPO: 8x improvement</li>
+            <li>Dense reward RL: 5-6x over sparse RL</li>
+        </ul>
+
+        <h4>6. Thinking Models</h4>
+        <p>Same RL algorithms + better base models + longer token budgets = much better reasoning.</p>
+    </div>
+
+    <h2 id="interview">13. Interview Questions</h2>
+
+    <h3>Q1: Why does SFT on reasoning problems have slow scaling?</h3>
+    <p><strong>Answer:</strong> SFT learns to mimic the data distribution, including mistakes and suboptimal reasoning patterns. With limited high-quality reasoning data:</p>
+    <ul>
+        <li>Error scales as \(|\mathcal{D}|^{-\alpha}\) with small \(\alpha\)</li>
+        <li>Models learn surface patterns, not deep reasoning</li>
+        <li>Cannot exceed quality of training solutions</li>
+    </ul>
+    <p>RL helps by learning from trial-and-error and credit assignment, not just imitation.</p>
+
+    <h3>Q2: What is the spurious steps problem and how do you address it?</h3>
+    <p><strong>Answer:</strong> Spurious steps are incorrect or irrelevant steps in solutions that happen not to prevent correct answers on training problems. They accumulate when training on self-generated data because:</p>
+    <ul>
+        <li>Model sometimes reaches correct answer despite mistakes</li>
+        <li>Training reinforces these patterns</li>
+        <li>On test problems, these patterns cause failures</li>
+    </ul>
+    <p><strong>Solution:</strong> Use per-step credit assignment via advantages. Estimate Q-values through rollouts, compute advantages, and only train on steps with positive advantages.</p>
+
+    <h3>Q3: How do you estimate advantages for reasoning steps?</h3>
+    <p><strong>Answer:</strong></p>
+    <ol>
+        <li>Take a solution prefix (state)</li>
+        <li>Use a rollout policy to complete the solution multiple times</li>
+        <li>Count success rate = Q-value estimate</li>
+        <li>Advantage = Q(current step) - Q(previous step)</li>
+    </ol>
+    <p>This tells us whether committing to this step increased or decreased success probability.</p>
+
+    <h3>Q4: What's the difference between outcome reward and process reward?</h3>
+    <p><strong>Answer:</strong></p>
+    <ul>
+        <li><strong>Outcome Reward Model (ORM):</strong> Single score for entire solution. Easy to train (just predict final correctness), but provides sparse signal.</li>
+        <li><strong>Process Reward Model (PRM):</strong> Score for each step. Harder to train (needs step-level labels), but provides dense signal for credit assignment.</li>
+    </ul>
+    <p>PRMs enable better RL training because each step gets immediate feedback, not just the final outcome.</p>
+
+    <h3>Q5: What made DeepSeek-R1 and similar models so successful?</h3>
+    <p><strong>Answer:</strong> Two key factors:</p>
+    <ol>
+        <li><strong>Better base models:</strong> Can perform "macro actions" like verification, backtracking, planning as coherent steps</li>
+        <li><strong>Longer token budgets:</strong> Allowed to generate much longer solutions during RL training</li>
+    </ol>
+    <p>The RL algorithms (GRPO, policy gradients) are essentially the same as before. The improvements come from what the base model can do and how much "thinking" is allowed.</p>
+
+    <h3>Q6: What is test-time compute scaling?</h3>
+    <p><strong>Answer:</strong> Instead of making models bigger (parameter scaling), let models think longer at test time (compute scaling). Benefits:</p>
+    <ul>
+        <li>Can trade off train-time vs test-time compute</li>
+        <li>Smaller models can match larger ones with more thinking</li>
+        <li>Emergent self-correction and verification</li>
+    </ul>
+    <p>This is a new paradigm complementing traditional scaling laws.</p>
+
+    <div class="nav-links">
+        <a href="lecture_09_rlhf.html">&larr; Previous: RLHF</a>
+        <a href="lecture_11_model_based_rl.html">Next: Model-Based RL &rarr;</a>
+    </div>
+
+</body>
+</html>

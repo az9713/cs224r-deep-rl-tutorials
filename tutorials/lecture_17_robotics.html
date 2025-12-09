@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 17: RL for Robotics & Sim-to-Real Transfer - CS224R Deep RL</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1 {
+            color: #1a5276;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+            font-size: 2.2em;
+        }
+        h2 {
+            color: #2471a3;
+            margin-top: 40px;
+            border-left: 4px solid #3498db;
+            padding-left: 15px;
+        }
+        h3 {
+            color: #1a5276;
+            margin-top: 30px;
+        }
+        h4 {
+            color: #2874a6;
+            margin-top: 25px;
+        }
+        .definition {
+            background-color: #e8f4f8;
+            border-left: 5px solid #3498db;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .intuition {
+            background-color: #fef9e7;
+            border-left: 5px solid #f1c40f;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .warning {
+            background-color: #fdedec;
+            border-left: 5px solid #e74c3c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .key-takeaway {
+            background-color: #e8f8f5;
+            border-left: 5px solid #1abc9c;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .algorithm {
+            background-color: #f4ecf7;
+            border-left: 5px solid #9b59b6;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .example {
+            background-color: #eafaf1;
+            border-left: 5px solid #27ae60;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background-color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background-color: #3498db;
+            color: white;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .homework-problem {
+            background-color: #fff3e6;
+            border: 2px solid #e67e22;
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+        }
+        .solution {
+            background-color: #e6ffe6;
+            border: 1px solid #27ae60;
+            padding: 15px;
+            margin-top: 10px;
+            border-radius: 5px;
+        }
+        .interview-question {
+            background-color: #e6f3ff;
+            border: 2px solid #2980b9;
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+        }
+        code {
+            background-color: #f8f8f8;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.95em;
+            border: 1px solid #e0e0e0;
+        }
+        .nav-links {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .nav-links a {
+            color: #3498db;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+        .toc {
+            background-color: #fff;
+            padding: 20px 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        .toc ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .toc > ul > li {
+            margin: 10px 0;
+        }
+        .toc ul ul {
+            padding-left: 25px;
+            margin-top: 5px;
+        }
+        .toc a {
+            color: #2471a3;
+            text-decoration: none;
+        }
+        .toc a:hover {
+            text-decoration: underline;
+        }
+        .diagram {
+            background-color: #fff;
+            border: 2px solid #3498db;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .diagram-caption {
+            font-style: italic;
+            color: #666;
+            margin-top: 10px;
+        }
+        .quote {
+            font-style: italic;
+            border-left: 4px solid #95a5a6;
+            padding-left: 20px;
+            margin: 20px 0;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-links">
+        <a href="lecture_16_autonomy.html">&larr; Previous: Autonomous RL</a>
+        <a href="lecture_18_frontiers.html">Next: Frontiers & Research &rarr;</a>
+    </div>
+
+    <h1>Lecture 17: RL for Robotics & Sim-to-Real Transfer</h1>
+
+    <p><em>Guest Lecture by Ashish Kumar (Tesla Optimus)</em></p>
+
+    <div class="toc">
+        <h3>Table of Contents</h3>
+        <ul>
+            <li><a href="#rl-vs-il">1. Reinforcement Learning vs. Imitation Learning</a>
+                <ul>
+                    <li><a href="#characteristics">1.1 Key Characteristics</a></li>
+                    <li><a href="#rl-achievements">1.2 What Has RL Achieved?</a></li>
+                    <li><a href="#ingredients">1.3 Key Ingredients for Success</a></li>
+                </ul>
+            </li>
+            <li><a href="#sim-to-real">2. Simulation to Real World Transfer</a>
+                <ul>
+                    <li><a href="#why-simulation">2.1 Why Simulation?</a></li>
+                    <li><a href="#sim2real-challenge">2.2 The Sim-to-Real Challenge</a></li>
+                </ul>
+            </li>
+            <li><a href="#rma">3. Rapid Motor Adaptation (RMA)</a>
+                <ul>
+                    <li><a href="#phase1">3.1 Phase 1: Learning with Privileged Information</a></li>
+                    <li><a href="#phase2">3.2 Phase 2: Learning to Estimate Online</a></li>
+                    <li><a href="#deployment">3.3 Deployment and Adaptation</a></li>
+                </ul>
+            </li>
+            <li><a href="#vision-locomotion">4. Vision-Based Locomotion</a>
+                <ul>
+                    <li><a href="#why-vision">4.1 Why Vision?</a></li>
+                    <li><a href="#maps-vs-direct">4.2 Terrain Maps vs. Direct Vision</a></li>
+                    <li><a href="#egocentric-vision">4.3 Egocentric Vision Pipeline</a></li>
+                </ul>
+            </li>
+            <li><a href="#applications">5. Beyond Locomotion</a>
+                <ul>
+                    <li><a href="#manipulation">5.1 Dexterous Manipulation</a></li>
+                    <li><a href="#drones">5.2 Drone Flight</a></li>
+                    <li><a href="#humanoids">5.3 Humanoid Robots</a></li>
+                </ul>
+            </li>
+            <li><a href="#open-problems">6. Open Problems and Future Directions</a></li>
+            <li><a href="#homework">7. Homework Problems</a></li>
+            <li><a href="#takeaways">8. Key Takeaways</a></li>
+            <li><a href="#interview">9. Interview Questions</a></li>
+        </ul>
+    </div>
+
+    <h2 id="rl-vs-il">1. Reinforcement Learning vs. Imitation Learning</h2>
+
+    <h3 id="characteristics">1.1 Key Characteristics</h3>
+
+    <p>Before diving into robotics, let's contrast RL and IL based on <strong>what actually works</strong> in practice.</p>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Aspect</th>
+            <th>Imitation Learning</th>
+            <th>Reinforcement Learning</th>
+        </tr>
+        <tr>
+            <td><strong>Success stories</strong></td>
+            <td>VLMs, video generation, image segmentation</td>
+            <td>Game playing (Go), reasoning in LLMs, robotics</td>
+        </tr>
+        <tr>
+            <td><strong>Data source</strong></td>
+            <td>Off-policy (collected by humans/other sources)</td>
+            <td>On-policy (collected by the learning agent)</td>
+        </tr>
+        <tr>
+            <td><strong>Learning signal</strong></td>
+            <td>Good examples only (curated dataset)</td>
+            <td>Both good and bad data (learns from mistakes)</td>
+        </tr>
+        <tr>
+            <td><strong>Outcome</strong></td>
+            <td>Generalists (broad capabilities)</td>
+            <td>Specialists (or specialized generalists)</td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <strong>Why RL Uses Both Good and Bad Data:</strong>
+        <p>In IL, we curate a clean dataset of good examples. In RL, <strong>every data point from policy rollouts is fair game</strong>. This is a key strength:</p>
+        <ul>
+            <li>Learning what NOT to do is as informative as learning what to do</li>
+            <li>Negative examples provide precise boundaries for behavior</li>
+            <li>This enables very precise, optimized behaviors</li>
+        </ul>
+    </div>
+
+    <h3 id="rl-achievements">1.2 What Has RL Achieved?</h3>
+
+    <div class="example">
+        <strong>RL Success Stories:</strong>
+        <ol>
+            <li><strong>AlphaGo (2016):</strong> Exceeded human capability by discovering novel strategies</li>
+            <li><strong>Reasoning in LLMs (2024-2025):</strong> Coherent reasoning over very long horizons, significantly beyond what IL pre-training achieves</li>
+            <li><strong>Robotics:</strong> Dexterous, reliable real-world behaviors</li>
+        </ol>
+        <p>The common thread: RL enables <strong>behaviors that exceed the training distribution</strong> - discovering strategies humans never demonstrated.</p>
+    </div>
+
+    <h3 id="ingredients">1.3 Key Ingredients for Success</h3>
+
+    <div class="key-takeaway">
+        <strong>Two Critical Ingredients for Successful RL:</strong>
+
+        <ol>
+            <li><strong>Well-specified rewards:</strong>
+                <ul>
+                    <li><strong>AlphaGo:</strong> Win/lose is unambiguous and verifiable</li>
+                    <li><strong>LLM Reasoning:</strong> Rule-based, verifiable rewards (e.g., math problems have correct answers)</li>
+                    <li><strong>Robotics:</strong> Programmatic rewards in simulation (e.g., track velocity)</li>
+                </ul>
+            </li>
+
+            <li><strong>Scalable policy evaluation:</strong>
+                <ul>
+                    <li><strong>AlphaGo:</strong> Game rules define a perfect simulator</li>
+                    <li><strong>LLM Reasoning:</strong> Roll out on GPU cluster, evaluate automatically</li>
+                    <li><strong>Robotics:</strong> Physics simulation enables massive parallelism</li>
+                </ul>
+            </li>
+        </ol>
+
+        <p>These two ingredients have been consistent across all major RL successes spanning 7-8 years.</p>
+    </div>
+
+    <h2 id="sim-to-real">2. Simulation to Real World Transfer</h2>
+
+    <h3 id="why-simulation">2.1 Why Simulation?</h3>
+
+    <p>For robotics, simulation provides both key ingredients:</p>
+
+    <div class="definition">
+        <strong>Benefits of Simulation for Robot RL:</strong>
+        <ol>
+            <li><strong>Programmatic rewards:</strong> Full state access enables precise reward calculation</li>
+            <li><strong>Scalable evaluation:</strong> Physical problem → digital problem → scales with compute</li>
+            <li><strong>Safe exploration:</strong> Robots can fall, crash, break in simulation at no cost</li>
+            <li><strong>Parallel training:</strong> Run thousands of environments simultaneously</li>
+        </ol>
+    </div>
+
+    <h3 id="sim2real-challenge">2.2 The Sim-to-Real Challenge</h3>
+
+    <div class="warning">
+        <strong>The Core Problem:</strong> Training in simulation doesn't solve real-world robotics. The policy must transfer from simulation to the real world.
+
+        <p><strong>Sim-to-Real Gap Sources:</strong></p>
+        <ul>
+            <li>Imperfect physics modeling (friction, contact dynamics)</li>
+            <li>Unknown robot parameters (mass, motor characteristics)</li>
+            <li>Sensor noise and calibration differences</li>
+            <li>Unmodeled environmental factors</li>
+        </ul>
+    </div>
+
+    <div class="definition">
+        <strong>Domain Randomization:</strong> The standard approach to sim-to-real is to randomize simulation parameters during training:
+        <ul>
+            <li>Mass, center of mass</li>
+            <li>Friction coefficients</li>
+            <li>Terrain properties</li>
+            <li>Motor strength</li>
+            <li>Sensor noise</li>
+        </ul>
+        <p>The hope: if the policy works across all randomized configurations, it will work in the real world (which is just one specific configuration).</p>
+    </div>
+
+    <h2 id="rma">3. Rapid Motor Adaptation (RMA)</h2>
+
+    <p>RMA is a breakthrough method for sim-to-real transfer in legged locomotion that goes beyond simple domain randomization.</p>
+
+    <h3 id="phase1">3.1 Phase 1: Learning with Privileged Information</h3>
+
+    <div class="algorithm">
+        <strong>Phase 1: Train Base Policy with Full Information</strong>
+
+        <p><strong>Input to Policy:</strong></p>
+        <ul>
+            <li>\(x(t)\): Current proprioceptive state (joint positions, velocities)</li>
+            <li>\(a(t-1)\): Previous action</li>
+            <li>\(z_t\): "Extrinsics" - compressed vector encoding environment parameters</li>
+        </ul>
+
+        <p><strong>Extrinsics \(z_t\) encodes (via learned compression):</strong></p>
+        <ul>
+            <li>Mass and center of mass</li>
+            <li>Friction coefficients</li>
+            <li>Terrain height</li>
+            <li>Motor strength</li>
+        </ul>
+
+        <p><strong>Training:</strong></p>
+        <ul>
+            <li>Randomize all physical parameters during training</li>
+            <li>Policy receives ground-truth \(z_t\) as input</li>
+            <li>Train with PPO in IsaacGym (~1 billion samples)</li>
+        </ul>
+
+        <p><strong>Result:</strong> A policy that can walk in any simulated environment, given the true parameters.</p>
+    </div>
+
+    <div class="diagram">
+        <pre>
+Phase 1 Architecture:
+
+    x(t), a(t-1)    Environmental Factor Encoder       Physics Simulation
+         |                      |                              |
+         v                      v                              |
+    ┌─────────┐          ┌──────────┐          Mass, COM,     |
+    │  Base   │◄─────────│    z_t   │◄───────  Friction,      |
+    │ Policy  │          │(extrinsics)         Terrain        |
+    └────┬────┘          └──────────┘          Motor Strength |
+         │                                                     |
+         v                                                     |
+        a_t ───────────────────────────────────────────────────┘
+        </pre>
+        <div class="diagram-caption">Phase 1: Training with privileged information (ground truth extrinsics)</div>
+    </div>
+
+    <div class="example">
+        <strong>Reward Function Structure (10 terms):</strong>
+        <table class="comparison-table">
+            <tr>
+                <th>Category</th>
+                <th>Purpose</th>
+                <th>Examples</th>
+            </tr>
+            <tr>
+                <td>Task specification</td>
+                <td>Define what to do</td>
+                <td>Track target velocity</td>
+            </tr>
+            <tr>
+                <td>Energetics</td>
+                <td>Minimize work</td>
+                <td>Minimize torque, joint acceleration</td>
+            </tr>
+            <tr>
+                <td>Stability & hardware</td>
+                <td>Real-world safety</td>
+                <td>Minimize ground impact, avoid joint limits</td>
+            </tr>
+        </table>
+        <p><strong>Practical tip:</strong> Add rewards one at a time, tune the new reward relative to existing ones. This avoids exponential complexity of full grid search.</p>
+    </div>
+
+    <h3 id="phase2">3.2 Phase 2: Learning to Estimate Online</h3>
+
+    <div class="warning">
+        <strong>The Problem:</strong> In the real world, we don't know the true extrinsics \(z_t\)!
+        <ul>
+            <li>We can't measure friction of every surface</li>
+            <li>Payload might change (someone throws a weight on the robot)</li>
+            <li>Terrain properties are unknown</li>
+        </ul>
+    </div>
+
+    <div class="algorithm">
+        <strong>Phase 2: Train Adaptation Module</strong>
+
+        <p><strong>Key Insight:</strong> The discrepancy between commanded and actual movement reveals environment properties!</p>
+        <ul>
+            <li>If the robot commands "step forward" but actually slips, the discrepancy indicates low friction</li>
+            <li>If the robot commands "lift leg" but moves slowly, the discrepancy indicates high mass/payload</li>
+        </ul>
+
+        <p><strong>Adaptation Module:</strong></p>
+        <ul>
+            <li><strong>Input:</strong> Proprioceptive history \([x(t-50), a(t-50), \ldots, x(t-1), a(t-1)]\)</li>
+            <li><strong>Output:</strong> Estimated extrinsics \(\hat{z}_t\)</li>
+        </ul>
+
+        <p><strong>Training (DAgger-style):</strong></p>
+        <ol>
+            <li>Roll out student policy (with adaptation module) in simulation</li>
+            <li>At each timestep, supervise with teacher's ground-truth \(z_t\)</li>
+            <li>Train adaptation module via supervised learning</li>
+            <li>Repeat: roll out updated student, supervise, train...</li>
+        </ol>
+    </div>
+
+    <div class="diagram">
+        <pre>
+Phase 2 Architecture:
+
+    x(t-50), a(t-50)
+         .                    Regress
+         .                       ↓
+    x(t-1), a(t-1)      ┌──────────────┐
+         |              │  Adaptation  │          Ground Truth z_t
+         └─────────────►│    Module    │◄─────── (supervision)
+                        └──────┬───────┘
+                               │
+                            ̂z_t
+                               │
+                               ▼
+    x(t), a(t-1) ───►  ┌──────────────┐
+                       │  Base Policy │ ──────► a_t
+                       └──────────────┘
+                           (frozen)
+        </pre>
+        <div class="diagram-caption">Phase 2: Learning to estimate extrinsics from proprioceptive history</div>
+    </div>
+
+    <h3 id="deployment">3.3 Deployment and Adaptation</h3>
+
+    <div class="definition">
+        <strong>Deployment Architecture:</strong>
+        <ul>
+            <li><strong>Base Policy:</strong> Runs at 100 Hz</li>
+            <li><strong>Adaptation Module:</strong> Runs at 10 Hz (compute-limited)</li>
+        </ul>
+        <p>Interestingly, this frequency mismatch (not trained for) doesn't degrade performance!</p>
+    </div>
+
+    <div class="example">
+        <strong>RMA in Action:</strong>
+        <ul>
+            <li><strong>Oily surface:</strong> Robot slips, adaptation module detects friction change, policy adjusts</li>
+            <li><strong>5 kg payload thrown on 12 kg robot:</strong> Adaptation module detects mass change within steps, torque profile adjusts</li>
+            <li><strong>Moving footholds:</strong> Ground moves with foot, adaptation handles instability</li>
+        </ul>
+        <p>All results are <strong>blind</strong> - no vision, only proprioception!</p>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Analysis: What Does Adaptation Do?</strong>
+        <p>When external events occur (slip, payload), we observe:</p>
+        <ol>
+            <li><strong>Gait change:</strong> Brief shuffling/adjustment in foot contacts</li>
+            <li><strong>Torque spike:</strong> Immediate reactive torque</li>
+            <li><strong>Extrinsics change:</strong> \(z\) values shift to capture new conditions</li>
+            <li><strong>Stabilization:</strong> Return to normal gait with adjusted torque profile</li>
+        </ol>
+    </div>
+
+    <h4>Baselines Comparison</h4>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Method</th>
+            <th>Approach</th>
+            <th>Performance</th>
+        </tr>
+        <tr>
+            <td><strong>RMA (Expert)</strong></td>
+            <td>Ground truth extrinsics</td>
+            <td>Best (upper bound)</td>
+        </tr>
+        <tr>
+            <td><strong>RMA (Deployed)</strong></td>
+            <td>Estimated extrinsics</td>
+            <td>Near-expert, small gap from distillation</td>
+        </tr>
+        <tr>
+            <td><strong>Domain Randomization (Robust)</strong></td>
+            <td>No extrinsics, just be robust to everything</td>
+            <td>Conservative, higher torque/jerk, lower success</td>
+        </tr>
+        <tr>
+            <td><strong>System ID</strong></td>
+            <td>Explicitly estimate friction, mass, etc.</td>
+            <td>Worse than robust (unnecessary precision required)</td>
+        </tr>
+        <tr>
+            <td><strong>Test-time Fine-tuning</strong></td>
+            <td>RL updates during deployment</td>
+            <td>Slow adaptation (seconds/minutes vs milliseconds)</td>
+        </tr>
+        <tr>
+            <td><strong>No Adaptation</strong></td>
+            <td>Freeze extrinsics after first estimate</td>
+            <td>Fails when conditions change</td>
+        </tr>
+    </table>
+
+    <div class="intuition">
+        <strong>RMA vs. System ID:</strong>
+        <p>Why doesn't explicit system identification (estimating exact friction, mass) work as well?</p>
+        <ul>
+            <li>Estimating <em>exact</em> physical parameters is very hard</li>
+            <li>More importantly, it's <strong>unnecessary</strong> for the downstream task</li>
+            <li>RMA learns a <em>compressed</em> representation that captures what matters for walking</li>
+            <li>The representation is task-relevant, not physics-complete</li>
+        </ul>
+    </div>
+
+    <h2 id="vision-locomotion">4. Vision-Based Locomotion</h2>
+
+    <h3 id="why-vision">4.1 Why Vision?</h3>
+
+    <p>The blind RMA policy is remarkably capable. So why add vision?</p>
+
+    <div class="definition">
+        <strong>When Vision is Critical:</strong>
+        <ol>
+            <li><strong>Precision tasks:</strong> Crossing gaps, stepping stones, making jumps - require knowing where to step <em>before</em> contact</li>
+            <li><strong>Efficiency and longevity:</strong> Colliding with stairs every time damages hardware; vision enables graceful navigation</li>
+        </ol>
+    </div>
+
+    <h3 id="maps-vs-direct">4.2 Terrain Maps vs. Direct Vision</h3>
+
+    <div class="warning">
+        <strong>The Standard Approach (and its problems):</strong>
+        <p>Build explicit terrain maps from sensor data, then feed maps to controller.</p>
+
+        <p><strong>Fundamental flaws:</strong></p>
+        <ul>
+            <li>Map building is itself a very hard problem</li>
+            <li>Maps are always noisy (pose drift, sensor noise, non-rigid objects)</li>
+            <li>Noise destroys signal - edges that indicate step locations become blurred</li>
+            <li>Policy must then be trained to handle map noise → compounding challenges</li>
+        </ul>
+
+        <p><strong>Empirical finding:</strong> For challenging terrains like stairs, it's better to be <em>blind</em> than to use noisy maps!</p>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Key Insight:</strong> Do we really need terrain maps? Hypothesis: <strong>No!</strong>
+        <p>Instead, directly couple vision and control - let the neural network extract what it needs from raw depth images.</p>
+    </div>
+
+    <h3 id="egocentric-vision">4.3 Egocentric Vision Pipeline</h3>
+
+    <div class="algorithm">
+        <strong>Training Pipeline for Vision-Based Locomotion</strong>
+
+        <p><strong>Phase 1: Train with Privileged Terrain Information</strong></p>
+        <ul>
+            <li>Input: proprioception + "scandots" (dense terrain height samples around robot)</li>
+            <li>Scandots are ground truth from simulation - no noise</li>
+            <li>Train with PPO on diverse terrains (stairs, slopes, gaps, stepping stones)</li>
+            <li>Use RNN to integrate temporal information</li>
+        </ul>
+
+        <p><strong>Phase 2: Train Depth Encoder via Distillation</strong></p>
+        <ul>
+            <li>Render egocentric depth images in simulation</li>
+            <li>Train encoder to predict what Phase 1 encoder predicted from scandots</li>
+            <li>Use DAgger: roll out student, supervise with teacher</li>
+            <li>Also distill the extrinsics encoder (same as RMA)</li>
+        </ul>
+
+        <p><strong>Why Two Phases?</strong> Rendering depth is expensive. Phase 1 trains quickly without rendering. Phase 2 adds vision via distillation.</p>
+    </div>
+
+    <div class="diagram">
+        <pre>
+Deployment Policy:
+
+    Egocentric Depth      Proprioceptive History
+          |                        |
+          v                        v
+    ┌──────────┐            ┌──────────┐
+    │  Depth   │            │ History  │
+    │ Encoder  │            │ Encoder  │
+    └────┬─────┘            └────┬─────┘
+         │                       │
+         v                       v
+        γ̂_t                     ẑ_t
+         │                       │
+         └───────────┬───────────┘
+                     │
+                     v
+              ┌──────────────┐
+              │    Policy    │
+              │    (MLP)     │
+              └──────┬───────┘
+                     │
+                     v
+                   a_t
+        </pre>
+        <div class="diagram-caption">Final deployment policy with egocentric depth and proprioceptive history</div>
+    </div>
+
+    <div class="example">
+        <strong>Emergent Behaviors:</strong>
+        <p>Without predefined gaits or motion primitives, the policy learns:</p>
+        <ul>
+            <li><strong>Hip abduction:</strong> Small robot learns to swing legs outward to climb tall stairs</li>
+            <li><strong>Footstep planning:</strong> Only steps when necessary, not constantly moving feet</li>
+            <li><strong>Retry behavior:</strong> If first attempt fails, subsequent attempts are more informed (in-context learning)</li>
+        </ul>
+        <p>These emerge from the learning process, not from hand-coded rules!</p>
+    </div>
+
+    <h4>Quantitative Comparison</h4>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Method</th>
+            <th>Slopes</th>
+            <th>Stepping Stones</th>
+            <th>Stairs</th>
+            <th>Discrete Obstacles</th>
+        </tr>
+        <tr>
+            <td>Blind</td>
+            <td>34.72</td>
+            <td>1.02</td>
+            <td>16.64</td>
+            <td>32.41</td>
+        </tr>
+        <tr>
+            <td>Map-Based</td>
+            <td>36.14</td>
+            <td>1.09</td>
+            <td>6.74</td>
+            <td>29.08</td>
+        </tr>
+        <tr>
+            <td><strong>Direct Depth (Ours)</strong></td>
+            <td><strong>43.98</strong></td>
+            <td><strong>18.83</strong></td>
+            <td><strong>31.24</strong></td>
+            <td><strong>40.13</strong></td>
+        </tr>
+    </table>
+
+    <p><strong>Key observation:</strong> Map-based is worse than blind on stairs! The noise in maps actively hurts performance.</p>
+
+    <h2 id="applications">5. Beyond Locomotion</h2>
+
+    <h3 id="manipulation">5.1 Dexterous Manipulation</h3>
+
+    <div class="example">
+        <strong>In-Hand Object Rotation:</strong>
+        <p>Same RMA principle applied to rotating objects in a robot hand.</p>
+
+        <p><strong>Generalization across:</strong></p>
+        <ul>
+            <li><strong>Weight:</strong> 5g to 200g (40x range)</li>
+            <li><strong>Friction:</strong> Ice ball (slippery) to kiwi (rough)</li>
+            <li><strong>Center of mass:</strong> Above or below fingers</li>
+            <li><strong>Shape:</strong> Cube, cup, paper towel, shuttlecock</li>
+        </ul>
+
+        <p><strong>How does proprioceptive history help?</strong></p>
+        <ul>
+            <li>Contact detection: When joint position ≠ commanded action, finger is in contact</li>
+            <li>Contact patterns reveal object shape and size</li>
+            <li>Network learns implicit contact estimation from proprio history</li>
+        </ul>
+    </div>
+
+    <h3 id="drones">5.2 Drone Flight</h3>
+
+    <div class="example">
+        <strong>Adaptive Drone Control:</strong>
+        <ul>
+            <li>Same policy controls drones with 4x weight difference, 3x arm length difference</li>
+            <li>Directly commands motor velocities (not abstracted)</li>
+            <li>Robust to external perturbations (tennis ball hitting propeller)</li>
+            <li>Uses proprioceptive history to estimate drone morphology online</li>
+        </ul>
+    </div>
+
+    <h3 id="humanoids">5.3 Humanoid Robots</h3>
+
+    <div class="example">
+        <strong>Tesla Optimus Progress:</strong>
+        <ul>
+            <li><strong>Locomotion:</strong> Biped walking on hills - more challenging than quadrupeds due to inherent instability</li>
+            <li><strong>Dancing:</strong> Complex whole-body movements, all autonomous and real-time</li>
+            <li><strong>Manipulation:</strong> Language-conditioned policies learned from human egocentric videos</li>
+        </ul>
+        <p>Pipeline: Once one behavior works, adding more becomes relatively straightforward - the framework scales.</p>
+    </div>
+
+    <h2 id="open-problems">6. Open Problems and Future Directions</h2>
+
+    <div class="warning">
+        <strong>What's Left to Solve: Almost Everything!</strong>
+        <p>Despite the impressive results shown, we still don't have general-purpose robots that match human capability.</p>
+    </div>
+
+    <h4>Challenge 1: Simulation Technology</h4>
+
+    <table class="comparison-table">
+        <tr>
+            <th>Task</th>
+            <th>Simulation Status</th>
+            <th>Challenge</th>
+        </tr>
+        <tr>
+            <td>Rigid body locomotion</td>
+            <td>Ready</td>
+            <td>Solved!</td>
+        </tr>
+        <tr>
+            <td>Deformable objects</td>
+            <td>Possible but slow</td>
+            <td>Compute cost</td>
+        </tr>
+        <tr>
+            <td>Chopping vegetables</td>
+            <td>Difficult</td>
+            <td>Material fracture modeling</td>
+        </tr>
+        <tr>
+            <td>Fluids, soft materials</td>
+            <td>Difficult</td>
+            <td>Complex physics</td>
+        </tr>
+    </table>
+
+    <div class="quote">
+        <strong>The Bitter Lesson (Rich Sutton):</strong> "The biggest lesson that can be read from 70 years of AI research is that general methods that leverage computation are ultimately the most effective, and by a large margin."
+
+        <p><strong>Implication:</strong> Bet on compute. Simulation will improve as compute improves.</p>
+    </div>
+
+    <h4>Challenge 2: Reward Specification</h4>
+
+    <div class="warning">
+        <strong>The Manipulation Reward Problem:</strong>
+        <ul>
+            <li><strong>Locomotion:</strong> "Track velocity X" is a complete task specification</li>
+            <li><strong>Manipulation:</strong> "Chop vegetables" requires measuring slice sizes, orientations, cooking context...</li>
+            <li>Each task needs a custom reward → doesn't scale</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <strong>Potential Solutions for General Rewards:</strong>
+        <ol>
+            <li><strong>Large vision-language models:</strong> Train general understanding, use for reward evaluation
+                <ul>
+                    <li>Challenge: RL will exploit weaknesses (RLHF collapse problem)</li>
+                </ul>
+            </li>
+            <li><strong>Human labeling:</strong> Worst case fallback - humans are scalable (billions of them!)
+                <ul>
+                    <li>Not elegant, but guaranteed to work</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+
+    <h4>Beyond Human Parity</h4>
+
+    <div class="intuition">
+        <strong>Can Robots Exceed Human Capability?</strong>
+        <p>AlphaGo shows it's possible in games. For robotics:</p>
+        <ul>
+            <li>Electrical actuators may have capabilities biological muscles don't</li>
+            <li>Silicon computation may enable reaction speeds humans can't achieve</li>
+            <li>Recipe from AlphaGo: <strong>Sparse reward + lots of search/RL</strong></li>
+        </ul>
+        <p>Achieving human parity is step one. Exceeding it is the ultimate goal.</p>
+    </div>
+
+    <h2 id="homework">7. Homework Problems</h2>
+
+    <div class="homework-problem">
+        <h4>Problem 1: RMA Architecture Analysis</h4>
+        <p>Consider the RMA two-phase training approach.</p>
+
+        <p>(a) Why do we train Phase 1 with ground-truth extrinsics rather than directly training with the adaptation module?</p>
+
+        <p>(b) The adaptation module runs at 10 Hz while the base policy runs at 100 Hz in deployment. Why doesn't this frequency mismatch (not trained for) cause significant performance degradation?</p>
+
+        <p>(c) Why does explicit System Identification (predicting exact friction, mass) perform worse than RMA's learned extrinsics?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Why two phases?</strong></p>
+            <ul>
+                <li>Phase 1 lets us train the base policy with <em>perfect information</em> in simulation</li>
+                <li>This decouples two problems: (1) learning to walk given environment parameters, (2) learning to estimate parameters from history</li>
+                <li>Decoupling makes optimization easier - base policy doesn't need to handle estimation noise during initial learning</li>
+                <li>We get a strong teacher (Phase 1) that provides supervision for Phase 2</li>
+            </ul>
+
+            <p>(b) <strong>Why frequency mismatch works:</strong></p>
+            <ul>
+                <li>Environment changes (friction, payload) happen at relatively slow timescales</li>
+                <li>10 Hz is fast enough to track these slow changes</li>
+                <li>The base policy is trained to be robust to a range of extrinsics</li>
+                <li>Small estimation lag (0.1 seconds) is within the robustness margin</li>
+                <li>Key insight: adaptation corrects for slow/persistent changes, not fast dynamics</li>
+            </ul>
+
+            <p>(c) <strong>Why System ID performs worse:</strong></p>
+            <ul>
+                <li>Estimating exact physical parameters (friction coefficient to 2 decimal places) is very hard</li>
+                <li>More importantly, it's <em>unnecessary</em> - the downstream task is walking, not physics estimation</li>
+                <li>RMA's extrinsics are a learned compression that captures task-relevant information</li>
+                <li>The compressed representation doesn't need to be interpretable, just useful for control</li>
+                <li>System ID adds unnecessary constraints that hurt optimization</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 2: Vision for Locomotion</h4>
+        <p>The lecture argues that direct depth-to-action is better than building terrain maps.</p>
+
+        <p>(a) Explain why terrain maps can be worse than being blind for stair climbing.</p>
+
+        <p>(b) The two-phase vision training first uses "scandots" (ground truth terrain heights), then distills to depth. Why not train directly with depth from the start?</p>
+
+        <p>(c) What emergent behaviors did the vision policy learn that were not explicitly programmed?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Why maps can be worse than blind:</strong></p>
+            <ul>
+                <li>Map construction introduces noise from: pose estimation drift, sensor noise, interpolation errors</li>
+                <li>The policy must be trained robust to this noise distribution</li>
+                <li>On challenging terrains (stairs), the noise can destroy critical information (exact edge locations)</li>
+                <li>A blind policy learns robust probing behaviors that don't depend on knowing exact positions</li>
+                <li>Blind policy's uncertainty is "honest" - map-based policy has false confidence in noisy data</li>
+            </ul>
+
+            <p>(b) <strong>Why two-phase training for vision:</strong></p>
+            <ul>
+                <li>Rendering depth images is computationally expensive (order of magnitude slower)</li>
+                <li>Phase 1 uses "scandots" - just height values at grid points - very fast to compute</li>
+                <li>Phase 1 can train quickly, establishing a strong teacher</li>
+                <li>Phase 2 distillation is more sample-efficient than end-to-end RL from pixels</li>
+                <li>Supervision from Phase 1 teacher guides the vision encoder to learn relevant features</li>
+            </ul>
+
+            <p>(c) <strong>Emergent behaviors:</strong></p>
+            <ul>
+                <li><strong>Hip abduction:</strong> Small robot learns to swing legs sideways to climb tall stairs (not in any motion primitive)</li>
+                <li><strong>Footstep planning:</strong> Only steps when needed, pauses appropriately</li>
+                <li><strong>Retry with improvement:</strong> Failed attempts lead to more informed subsequent attempts</li>
+                <li>All emerge from the RL optimization, not from hand-designed rules</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 3: Proprioceptive History for Contact Detection</h4>
+        <p>In dexterous manipulation, the adaptation module uses proprioceptive history to generalize across objects.</p>
+
+        <p>(a) Explain how the discrepancy between commanded and achieved joint positions reveals contact information.</p>
+
+        <p>(b) How can contact patterns inform the policy about object properties (shape, size, friction)?</p>
+
+        <p>(c) Why is this implicit approach preferable to adding explicit force sensors?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Contact detection from command-position discrepancy:</strong></p>
+            <ul>
+                <li>When finger is not in contact: joint position ≈ commanded action (motors achieve target)</li>
+                <li>When finger is in contact: joint position ≠ commanded action (object prevents motion)</li>
+                <li>The discrepancy magnitude indicates contact force</li>
+                <li>The discrepancy pattern over time indicates contact dynamics (sliding, sticking)</li>
+            </ul>
+
+            <p>(b) <strong>Object properties from contact patterns:</strong></p>
+            <ul>
+                <li><strong>Shape:</strong> Which fingers make contact, and at what joint angles, reveals object geometry</li>
+                <li><strong>Size:</strong> Contact patterns across multiple fingers indicate object extent</li>
+                <li><strong>Friction:</strong> Slip events (sudden changes in discrepancy) reveal friction coefficient</li>
+                <li><strong>Weight:</strong> Discrepancy when lifting indicates gravitational load</li>
+                <li>Network learns to decode these implicitly through end-to-end training</li>
+            </ul>
+
+            <p>(c) <strong>Why implicit over explicit force sensors:</strong></p>
+            <ul>
+                <li>Force sensors are expensive, fragile, and require calibration</li>
+                <li>Proprioception is always available and robust</li>
+                <li>End-to-end learning can extract contact information without human-designed features</li>
+                <li>The learned representation may capture information force sensors would miss (joint dynamics, motor characteristics)</li>
+                <li>Sim-to-real is easier - don't need to model sensor characteristics</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="homework-problem">
+        <h4>Problem 4: Scaling Challenges</h4>
+        <p>The lecture identifies simulation fidelity and reward specification as key challenges for manipulation.</p>
+
+        <p>(a) Compare the reward design challenge for locomotion vs. manipulation. Why is locomotion easier?</p>
+
+        <p>(b) The "bitter lesson" suggests betting on compute. How might increased compute help with simulation fidelity?</p>
+
+        <p>(c) What are the risks of using large VLMs for reward specification, and how might they be mitigated?</p>
+
+        <div class="solution">
+            <strong>Solution:</strong>
+
+            <p>(a) <strong>Locomotion vs. Manipulation rewards:</strong></p>
+            <ul>
+                <li><strong>Locomotion:</strong> "Track velocity X, heading Y" is a <em>complete</em> task specification</li>
+                <li>Success criterion is clear: Did the robot move at the commanded velocity?</li>
+                <li>One reward function covers essentially all locomotion tasks</li>
+                <li><strong>Manipulation:</strong> Each task has different success criteria</li>
+                <li>"Chop vegetables" needs: slice count, uniformity, no damage to board, safe knife handling...</li>
+                <li>"Fold towel" needs: corner alignment, fold crispness, final position...</li>
+                <li>No single reward generalizes across manipulation tasks</li>
+            </ul>
+
+            <p>(b) <strong>Compute for simulation fidelity:</strong></p>
+            <ul>
+                <li>More compute enables finer discretization (smaller timesteps, more particles)</li>
+                <li>Complex physics (deformable objects, fluids) become tractable with enough compute</li>
+                <li>Neural physics surrogates can be trained with enough compute</li>
+                <li>Parallel simulation enables more diverse training environments</li>
+                <li>Key insight: We can already simulate complex scenarios, just slowly. Compute makes them fast.</li>
+            </ul>
+
+            <p>(c) <strong>VLM reward risks and mitigations:</strong></p>
+            <ul>
+                <li><strong>Risk:</strong> RL exploits VLM weaknesses - finds high-reward actions that don't correspond to good behavior</li>
+                <li><strong>Evidence:</strong> RLHF collapse, DeepSeek finding that rule-based rewards are more stable</li>
+                <li><strong>Mitigations:</strong>
+                    <ul>
+                        <li>Ensemble of VLMs (harder to exploit all simultaneously)</li>
+                        <li>Conservative reward (underestimate uncertain situations)</li>
+                        <li>Human verification for edge cases</li>
+                        <li>Rule-based rewards where possible, VLM only for soft constraints</li>
+                    </ul>
+                </li>
+                <li><strong>Fallback:</strong> Human labeling always works - billions of humans available!</li>
+            </ul>
+        </div>
+    </div>
+
+    <h2 id="takeaways">8. Key Takeaways</h2>
+
+    <div class="key-takeaway">
+        <h4>RL Success Ingredients</h4>
+        <ul>
+            <li><strong>Well-specified rewards:</strong> Clear, verifiable, automatable</li>
+            <li><strong>Scalable evaluation:</strong> Simulation or automatic verification</li>
+            <li>These ingredients are consistent across AlphaGo, LLM reasoning, and robotics</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Rapid Motor Adaptation (RMA)</h4>
+        <ul>
+            <li><strong>Phase 1:</strong> Train with privileged information (ground truth environment parameters)</li>
+            <li><strong>Phase 2:</strong> Distill into adaptation module that estimates parameters from history</li>
+            <li><strong>Key insight:</strong> Learn task-relevant compressed representation, not explicit physics parameters</li>
+            <li>Enables millisecond adaptation to changing conditions</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Vision-Based Locomotion</h4>
+        <ul>
+            <li>Direct depth-to-action outperforms terrain map approaches</li>
+            <li>Maps introduce noise that can be worse than being blind</li>
+            <li>Emergent behaviors (hip abduction, footstep planning) from end-to-end learning</li>
+        </ul>
+    </div>
+
+    <div class="key-takeaway">
+        <h4>Open Challenges</h4>
+        <ul>
+            <li><strong>Simulation:</strong> Complex physics (deformables, fluids) - bet on compute</li>
+            <li><strong>Rewards:</strong> Each manipulation task needs custom reward - need general reward models</li>
+            <li><strong>Beyond human parity:</strong> Ultimate goal is robots exceeding human capability</li>
+        </ul>
+    </div>
+
+    <h2 id="interview">9. Interview Questions</h2>
+
+    <div class="interview-question">
+        <h4>Q1: What are the key ingredients for successful reinforcement learning?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p>Across all major RL successes (AlphaGo, LLM reasoning, robotics), two ingredients are consistent:</p>
+        <ol>
+            <li><strong>Well-specified rewards:</strong> Clear, verifiable success criteria that can be computed automatically. For AlphaGo: win/lose. For reasoning: rule-based answer verification. For robotics: programmatic rewards in simulation.</li>
+            <li><strong>Scalable policy evaluation:</strong> Ability to run policies at massive scale. Games provide perfect simulators. LLMs can be rolled out on clusters. Robotics uses physics simulation.</li>
+        </ol>
+        <p>The key insight: RL needs both clear objectives AND the ability to collect data at scale. Missing either one severely limits results.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q2: Explain the RMA (Rapid Motor Adaptation) approach.</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p>RMA enables robots to adapt to changing environments in milliseconds.</p>
+
+        <p><strong>Architecture:</strong></p>
+        <ol>
+            <li><strong>Phase 1:</strong> Train base policy with "privileged information" - ground truth environment parameters (friction, mass, terrain) called "extrinsics"</li>
+            <li><strong>Phase 2:</strong> Train adaptation module to estimate extrinsics from proprioceptive history (past states and actions)</li>
+        </ol>
+
+        <p><strong>Key insight:</strong> The discrepancy between commanded and actual movement reveals environment properties. If you command "step forward" and slip, the discrepancy indicates low friction.</p>
+
+        <p><strong>Why it works:</strong></p>
+        <ul>
+            <li>Decouples "learn to walk given parameters" from "learn to estimate parameters"</li>
+            <li>Learns task-relevant representation, not exact physics</li>
+            <li>Adapts in ~100ms, vs seconds/minutes for test-time fine-tuning</li>
+        </ul>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q3: Why does direct vision outperform terrain maps for robot locomotion?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p>The standard approach builds explicit terrain maps from sensors, then feeds maps to controllers. This has fundamental problems:</p>
+
+        <ol>
+            <li><strong>Information loss:</strong> Map building is hard - it adds noise from pose estimation, sensor errors, interpolation</li>
+            <li><strong>Compounding errors:</strong> Policy must be trained robust to map noise → adding noise → the problem compounds</li>
+            <li><strong>Empirical finding:</strong> On challenging terrains like stairs, blind policies outperform map-based policies because map noise destroys the signal about exact edge locations</li>
+        </ol>
+
+        <p><strong>Alternative:</strong> Couple vision directly to control. Let the neural network extract task-relevant features from raw depth, supervised by privileged terrain information. This:</p>
+        <ul>
+            <li>Avoids the intermediate map representation</li>
+            <li>Learns what's actually needed for locomotion</li>
+            <li>Achieves better performance on challenging terrains</li>
+        </ul>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q4: What is the sim-to-real gap and how is it addressed?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p><strong>The Problem:</strong> Policies trained in simulation often fail in the real world because simulation doesn't perfectly model reality - different friction, different dynamics, different sensor characteristics.</p>
+
+        <p><strong>Traditional Solution - Domain Randomization:</strong></p>
+        <ul>
+            <li>Randomize simulation parameters during training</li>
+            <li>Hope policy becomes robust to all variations, including real world</li>
+            <li>Limitation: Policy is conservative, uses excessive torque, doesn't adapt</li>
+        </ul>
+
+        <p><strong>RMA Solution:</strong></p>
+        <ul>
+            <li>Give policy <em>knowledge</em> of environment parameters (not just robustness)</li>
+            <li>Train adaptation module to estimate these parameters online</li>
+            <li>Policy adapts behavior based on estimated conditions</li>
+        </ul>
+
+        <p><strong>Result:</strong> Policy that is both robust AND adaptive - handles known variation intelligently rather than brute-force robustness.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q5: What are the main challenges remaining for robot manipulation?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p>Locomotion has achieved remarkable results, but manipulation lags behind due to two main challenges:</p>
+
+        <ol>
+            <li><strong>Simulation fidelity:</strong>
+                <ul>
+                    <li>Rigid body contact is well-modeled (locomotion benefits)</li>
+                    <li>Deformable objects, cutting, fluids are hard to simulate accurately</li>
+                    <li>Manipulation requires these complex interactions</li>
+                    <li><strong>Hope:</strong> Bet on compute - we can simulate these scenarios, just slowly. More compute makes them tractable.</li>
+                </ul>
+            </li>
+
+            <li><strong>Reward specification:</strong>
+                <ul>
+                    <li>Locomotion: "Track velocity" is complete specification</li>
+                    <li>Manipulation: Each task needs custom reward (chopping, folding, pouring...)</li>
+                    <li>Manual reward design doesn't scale</li>
+                    <li><strong>Hope:</strong> Large VLMs for general rewards, or human labeling as fallback</li>
+                </ul>
+            </li>
+        </ol>
+
+        <p><strong>Key insight:</strong> The two ingredients (rewards + scalable evaluation) that made locomotion work are harder for manipulation. Solving these unlocks general manipulation.</p>
+    </div>
+
+    <div class="interview-question">
+        <h4>Q6: How does proprioceptive history enable generalization in dexterous manipulation?</h4>
+        <p><strong>Strong Answer:</strong></p>
+        <p>In the in-hand object rotation task, the same policy handles objects with:</p>
+        <ul>
+            <li>40x weight range (5g - 200g)</li>
+            <li>Varying friction (ice ball to kiwi)</li>
+            <li>Different shapes (cube, cup, paper towel)</li>
+        </ul>
+
+        <p><strong>Mechanism:</strong> Contact detection from proprioceptive history</p>
+        <ul>
+            <li>When finger is not touching object: joint position ≈ commanded position</li>
+            <li>When finger contacts object: joint position ≠ commanded position (object blocks motion)</li>
+            <li>This discrepancy signal reveals: which fingers are touching, contact force, slip events</li>
+        </ul>
+
+        <p><strong>Why it works:</strong></p>
+        <ul>
+            <li>Contact patterns reveal object geometry (which joints blocked → shape)</li>
+            <li>Force patterns reveal object mass (how much discrepancy when lifting)</li>
+            <li>Slip patterns reveal friction (sudden discrepancy changes)</li>
+            <li>Network learns implicit contact estimation through end-to-end training</li>
+        </ul>
+
+        <p>This is essentially proprioceptive "vision" - inferring the object's properties from how it affects finger motions.</p>
+    </div>
+
+    <div class="nav-links">
+        <a href="lecture_16_autonomy.html">&larr; Previous: Autonomous RL</a>
+        <a href="lecture_18_frontiers.html">Next: Frontiers & Research &rarr;</a>
+    </div>
+
+    <footer style="text-align: center; margin-top: 40px; padding: 20px; border-top: 1px solid #ddd;">
+        <p>CS224R Deep Reinforcement Learning - Stanford University</p>
+        <p>Tutorial created for educational purposes</p>
+    </footer>
+</body>
+</html>
